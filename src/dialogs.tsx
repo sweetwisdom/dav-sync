@@ -19,7 +19,7 @@ import { ChevronRight, FileText, Folder, FolderPlus } from 'lucide-react';
 import { desktop, isDesktop } from './desktop';
 import { isHttpUrl, isRemotePath } from './config';
 import { Service } from './mygo';
-import { useBackup } from './store';
+import { useBackup, whileVisible } from './store';
 import { duration, failedCount, formatTime, uid, speed } from './model';
 import type { Backup, Connection, FileResult, Task } from './model';
 import { Status, TaskButtons } from './components';
@@ -203,23 +203,21 @@ export function RemoteBrowser({
   const [error, setError] = useState('');
   const [revision, reload] = useState(0);
   useEffect(() => {
-    let disposed = false;
-    setLoading(true);
-    setError('');
-    setDirs([]);
-    Service.folders(connectionId, path)
-      .then((items) => {
-        if (!disposed) setDirs(items);
-      })
-      .catch((e) => {
-        if (!disposed) setError(String(e));
-      })
-      .finally(() => {
-        if (!disposed) setLoading(false);
-      });
-    return () => {
-      disposed = true;
-    };
+    return whileVisible((signal) => {
+      setLoading(true);
+      setError('');
+      setDirs([]);
+      Service.folders.with({ signal })(connectionId, path)
+        .then((items) => {
+          if (!signal.aborted) setDirs(items);
+        })
+        .catch((e) => {
+          if (!signal.aborted) setError(String(e));
+        })
+        .finally(() => {
+          if (!signal.aborted) setLoading(false);
+        });
+    });
   }, [connectionId, path, revision]);
   const connection = state.connections.find((c) => c.id === connectionId);
   const parts = path.split('/').filter(Boolean);
@@ -524,20 +522,18 @@ export function TaskDetails({
   const [files, setFiles] = useState<FileResult[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
-    let disposed = false;
-    Service.files(task.id)
-      .then((items) => {
-        if (!disposed) {
-          setFiles(items);
-          setError('');
-        }
-      })
-      .catch((e) => {
-        if (!disposed) setError(String(e));
-      });
-    return () => {
-      disposed = true;
-    };
+    return whileVisible((signal) => {
+      Service.files.with({ signal })(task.id)
+        .then((items) => {
+          if (!signal.aborted) {
+            setFiles(items);
+            setError('');
+          }
+        })
+        .catch((e) => {
+          if (!signal.aborted) setError(String(e));
+        });
+    });
   }, [task.id, task.done, task.total, task.status]);
   const successful = files.filter((f) => f.status === '成功').length;
   const skipped = files.filter((f) => f.status === '跳过').length;

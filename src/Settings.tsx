@@ -33,7 +33,12 @@ export default function SettingsPage() {
   function toggle(key: 'startup' | 'tray' | 'success' | 'failure', label: string, desc: string) {
     return (
       <Row label={label} desc={desc}>
-        <Switch aria-label={label} disabled checked={false} />
+        <Switch
+          aria-label={label}
+          disabled={key !== 'tray'}
+          checked={state.preferences[key]}
+          onChange={(checked) => update({ [key]: checked })}
+        />
       </Row>
     );
   }
@@ -73,7 +78,9 @@ export default function SettingsPage() {
   const saveLogs = () => downloadText('CloudVault.log', state.logs.join('\n'));
   return (
     <>
-      <PageHeading title="设置" subtitle="关闭窗口会退出应用并停止备份。开机启动、托盘和系统通知暂不可用。" />
+      <PageHeading title="设置" subtitle={state.preferences.tray
+        ? '关闭窗口后继续备份。要停止备份并退出，请在托盘菜单中选择「退出」。'
+        : '关闭窗口会退出应用并停止备份。开启托盘驻留后，关闭窗口可在后台继续备份。'} />
       <div className="settings">
         <Panel
           title={

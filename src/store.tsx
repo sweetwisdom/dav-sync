@@ -11,30 +11,58 @@ type Context = {
 };
 const BackupContext = createContext<Context | null>(null);
 
+// Each visible period owns its reads. Hiding never cancels a write or unmounts a form.
+export function whileVisible(start: (signal: AbortSignal) => void) {
+  let active: AbortController | undefined;
+  function sync() {
+    if (document.hidden) {
+      active?.abort();
+      active = undefined;
+    } else if (!active) {
+      active = new AbortController();
+      start(active.signal);
+    }
+  }
+  document.addEventListener('visibilitychange', sync);
+  sync();
+  return () => {
+    document.removeEventListener('visibilitychange', sync);
+    active?.abort();
+  };
+}
+
 export function BackupProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>();
   const [error, setError] = useState('');
-  const sequence = useRef(0);
+  const current = useRef<AbortController | null>(null);
   const { message } = App.useApp();
-  const refresh = useCallback(async () => {
-    const id = ++sequence.current;
+  const refresh = useCallback(async (poll = false) => {
+    if (document.hidden || (poll && current.current)) return;
+    current.current?.abort();
+    const request = new AbortController();
+    current.current = request;
+    const { signal } = request;
     try {
-      const { config, ...data } = await Service.snapshot();
-      if (id !== sequence.current) return;
+      const { config, ...data } = await Service.snapshot.with({ signal })();
+      if (signal.aborted) return;
       setError('');
       setState({ ...config, ...data });
     } catch (e) {
-      if (id === sequence.current) setError(String(e));
+      if (!signal.aborted) setError(String(e));
+    } finally {
+      if (current.current === request) current.current = null;
     }
   }, []);
   useEffect(() => {
     if (!isDesktop) return;
-    void refresh();
-    const timer = window.setInterval(refresh, 1000);
-    return () => {
-      window.clearInterval(timer);
-      sequence.current++;
-    };
+    return whileVisible((signal) => {
+      void refresh();
+      const timer = window.setInterval(() => void refresh(true), 1000);
+      signal.addEventListener('abort', () => {
+        window.clearInterval(timer);
+        current.current?.abort();
+      });
+    });
   }, [refresh]);
   async function runAction(fn: () => Promise<void>) {
     try {

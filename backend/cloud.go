@@ -206,6 +206,8 @@ func saveDownload(ctx context.Context, d remoteStore, p, dest string) error {
 }
 
 func (s *Service) DownloadRemote(ctx context.Context, id, p string) (string, error) {
+	s.interactions.Add(1)
+	defer s.interactions.Add(-1)
 	if err := checkRemoteItem(p); err != nil {
 		return "", err
 	}

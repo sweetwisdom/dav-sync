@@ -15,6 +15,10 @@ import (
 
 // Only files selected in the native dialog can enter an upload batch.
 func (s *Service) UploadFiles(ctx context.Context, id, dir string) (string, error) {
+	// Only the interactive selection and conflict resolution need the page.
+	// The queued upload itself runs independently in Go.
+	s.interactions.Add(1)
+	defer s.interactions.Add(-1)
 	if !validPath(dir) {
 		return "", errors.New("上传目录无效")
 	}

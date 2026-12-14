@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -34,19 +35,21 @@ type database struct {
 }
 
 type Service struct {
-	mu       sync.Mutex
-	db       database
-	file     string
-	initErr  error
-	warning  string
-	jobs     map[string]*job
-	sessions map[string]*alistSession
-	watchers map[string]context.CancelFunc
-	pending  map[string]bool
-	slots    chan struct{}
-	limiter  *rate.Limiter
-	rates    [61]float64
-	trailing int64
+	onTrayChange func(bool)
+	interactions atomic.Int32
+	mu           sync.Mutex
+	db           database
+	file         string
+	initErr      error
+	warning      string
+	jobs         map[string]*job
+	sessions     map[string]*alistSession
+	watchers     map[string]context.CancelFunc
+	pending      map[string]bool
+	slots        chan struct{}
+	limiter      *rate.Limiter
+	rates        [61]float64
+	trailing     int64
 }
 
 func (s *Service) open(dir string) error {
@@ -373,8 +376,12 @@ func (s *Service) commit(next database, msg string) error {
 		return err
 	}
 	s.warning = ""
-	if old.Config.Preferences != next.Config.Preferences {
+	before, after := old.Config.Preferences, next.Config.Preferences
+	if before.Concurrent != after.Concurrent || before.Limit != after.Limit {
 		s.configure()
+	}
+	if before.Tray != after.Tray && s.onTrayChange != nil {
+		s.onTrayChange(after.Tray)
 	}
 	s.syncWatchers(old.Config)
 	return nil
@@ -525,11 +532,12 @@ func (s *Service) Remove(kind, id string) error {
 func (s *Service) Settings(p Preferences) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.jobs) > 0 {
+	old := s.db.Config.Preferences
+	if len(s.jobs) > 0 && (p.Concurrent != old.Concurrent || p.Limit != old.Limit) {
 		return errors.New("请等待任务结束后修改传输设置")
 	}
 	next := s.db
-	p.Startup, p.Tray, p.Success, p.Failure = false, false, false, false
+	p.Startup, p.Success, p.Failure = false, false, false
 	next.Config.Preferences = p
 	return s.commit(next, "已更新偏好设置")
 }
@@ -548,7 +556,7 @@ func (s *Service) ImportConfig(c Config) error {
 		c.Connections[i].Status = "未测试"
 	}
 	p := &c.Preferences
-	p.Startup, p.Tray, p.Success, p.Failure = false, false, false, false
+	p.Startup, p.Success, p.Failure = false, false, false
 	if err := s.commit(database{Config: c, Passwords: map[string][]byte{}, Index: map[string]map[string]string{}, LastRun: map[string]string{}, Records: s.db.Records, Logs: s.db.Logs}, "已导入配置，备份已停用"); err != nil {
 		return err
 	}

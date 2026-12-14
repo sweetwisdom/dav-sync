@@ -39,7 +39,7 @@ import { PageHeading, Status } from './components';
 import type { TaskActions } from './components';
 import { copyText, useMenu } from './ContextMenu';
 import type { Action } from './ContextMenu';
-import { useBackup } from './store';
+import { useBackup, whileVisible } from './store';
 import { formatTime, isActive } from './model';
 import { isRemotePath } from './config';
 
@@ -255,32 +255,30 @@ export default function CloudFiles({ location, navigate, createConnection, taskA
   const up = () => go(parts.length > 1 ? '/' + parts.slice(0, -1).join('/') + '/' : '/');
   useEffect(() => {
     if (!id) return;
-    let stale = false;
-    setLoading(true);
-    setError('');
-    Service.listCloud(id, dir)
-      .then((data) => {
-        if (stale) return;
-        setRows(
-          data.sort(
-            (a, b) =>
-              Number(b.directory) - Number(a.directory) ||
-              a.name.localeCompare(b.name, 'zh-CN', { numeric: true }),
-          ),
-        );
-      })
-      .catch((e) => {
-        if (!stale) {
-          setRows([]);
-          setError(String(e));
-        }
-      })
-      .finally(() => {
-        if (!stale) setLoading(false);
-      });
-    return () => {
-      stale = true;
-    };
+    return whileVisible((signal) => {
+      setLoading(true);
+      setError('');
+      Service.listCloud.with({ signal })(id, dir)
+        .then((data) => {
+          if (signal.aborted) return;
+          setRows(
+            data.sort(
+              (a, b) =>
+                Number(b.directory) - Number(a.directory) ||
+                a.name.localeCompare(b.name, 'zh-CN', { numeric: true }),
+            ),
+          );
+        })
+        .catch((e) => {
+          if (!signal.aborted) {
+            setRows([]);
+            setError(String(e));
+          }
+        })
+        .finally(() => {
+          if (!signal.aborted) setLoading(false);
+        });
+    });
   }, [id, dir, revision, finishedUploads]);
   if (!connection)
     return (
