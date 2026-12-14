@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Input, Progress, Select, Space } from 'antd';
 import {
   ArrowRight,
+  BrushCleaning,
   CheckCircle2,
   ChevronRight,
   CircleAlert,
@@ -14,11 +15,12 @@ import {
   Play,
   Plus,
   RotateCw,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { failedCount, isActive, isRunning, speed } from './model';
-import type { Page, Task } from './model';
-import { useDemo } from './store';
+import type { Page } from './model';
+import { useBackup } from './store';
 import { IconButton, PageHeading, Panel, Status, TaskTable } from './components';
 import type { TaskActions } from './components';
 
@@ -29,9 +31,7 @@ type OverviewProps = {
   createConnection: () => void;
 };
 
-function SpeedChart({ tasks }: { tasks: Task[] }) {
-  const uploads = tasks.filter((t) => t.status === '上传中');
-  const values = Array.from({ length: 61 }, (_, i) => uploads.reduce((n, t) => n + speed(t, 60 - i), 0));
+function SpeedChart({ values }: { values: number[] }) {
   const peak = Math.max(...values);
   const top = Math.max(12, Math.ceil(peak / 3) * 3);
   const y = (v: number) => 88 - (v * 80) / top;
@@ -51,7 +51,7 @@ function SpeedChart({ tasks }: { tasks: Task[] }) {
           viewBox="0 0 395 112"
           preserveAspectRatio="none"
           role="img"
-          aria-label="最近一分钟模拟上传速度"
+          aria-label="最近一分钟上传速度"
         >
           <defs>
             <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
@@ -83,12 +83,12 @@ function SpeedChart({ tasks }: { tasks: Task[] }) {
 
 export function Overview({ go, actions, createBackup, createConnection }: OverviewProps) {
   const {
-    state: { connections, backups, tasks },
-  } = useDemo();
+    state: { connections, backups, tasks, rates },
+  } = useBackup();
   const running = tasks.filter(isRunning);
   const current = running[0] ?? tasks.find(isActive);
   const stats = [
-    ['WebDAV 连接', connections.length, Cloud, 'connections'],
+    ['存储连接', connections.length, Cloud, 'connections'],
     ['备份任务', backups.length, FolderUp, 'backups'],
     ['运行中任务', running.length, Upload, 'history', '运行中'],
     ['失败文件', tasks.reduce((n, t) => n + failedCount(t), 0), CircleAlert, 'history', '部分失败'],
@@ -162,7 +162,7 @@ export function Overview({ go, actions, createBackup, createConnection }: Overvi
               <div className="between file">
                 <span className="inline-icon">
                   <File size={15} />
-                  {current.files.find((f) => f.status === '等待')?.path ?? '正在整理文件'}
+                  {current.current || '正在整理文件'}
                 </span>
                 <b>{Math.floor(current.progress)}%</b>
               </div>
@@ -173,12 +173,10 @@ export function Overview({ go, actions, createBackup, createConnection }: Overvi
               />
               <div className="between muted">
                 <span>
-                  {current.files.filter((f) => f.status !== '等待').length} / {current.total} 个文件
+                  {current.done} / {current.total} 个文件
                 </span>
                 <span>
-                  {current.status === '上传中'
-                    ? '预计剩余 ' + Math.ceil((100 - current.progress) / (current.step ?? 4)) + ' 秒'
-                    : current.status}
+                  {current.status === '上传中' ? speed(current).toFixed(2) + ' MB/s' : current.status}
                 </span>
               </div>
             </div>
@@ -189,10 +187,10 @@ export function Overview({ go, actions, createBackup, createConnection }: Overvi
             </div>
           )}
         </Panel>
-        <SpeedChart tasks={tasks} />
+        <SpeedChart values={rates} />
       </div>
       <Panel
-        title="最近备份"
+        title="最近任务"
         extra={
           <Button type="link" onClick={() => go('history')}>
             全部记录 <ChevronRight size={14} />
@@ -206,10 +204,11 @@ export function Overview({ go, actions, createBackup, createConnection }: Overvi
 }
 
 export function HistoryPage({ actions, initialFilter }: { actions: TaskActions; initialFilter: string }) {
-  const { state } = useDemo();
+  const { state } = useBackup();
   const [name, search] = useState('');
   const [status, setStatus] = useState(initialFilter);
   const [time, setTime] = useState('全部时间');
+  const [selected, setSelected] = useState<string[]>([]);
   const midnight = new Date().setHours(0, 0, 0, 0);
   const day = 86400000;
   const rows = state.tasks.filter(
@@ -221,29 +220,58 @@ export function HistoryPage({ actions, initialFilter }: { actions: TaskActions; 
         (time === '昨天' && t.startedAt >= midnight - day && t.startedAt < midnight) ||
         (time === '最近 7 天' && t.startedAt >= midnight - 6 * day)),
   );
+  const finished = rows.filter((t) => !isActive(t));
+  const checked = finished.filter((t) => selected.includes(t.id));
+  const filtered = !!name.trim() || status !== '全部状态' || time !== '全部时间';
   return (
     <>
       <PageHeading
         title="任务记录"
-        subtitle="查看备份执行进度与历史结果"
+        subtitle="查看备份和文件上传进度与历史结果"
         actions={
-          <Button icon={<RotateCw size={16} />} onClick={() => actions.retry()}>
-            重试失败项
-          </Button>
+          <>
+            {checked.length > 0 ? (
+              <Button
+                danger
+                icon={<Trash2 size={16} />}
+                onClick={() => actions.remove(checked, '删除所选记录')}
+              >
+                删除所选（{checked.length}）
+              </Button>
+            ) : (
+              <Button
+                danger
+                disabled={!finished.length}
+                icon={<BrushCleaning size={16} />}
+                onClick={() => actions.remove(finished, filtered ? '清理当前筛选结果' : '清理所有已结束记录')}
+              >
+                {filtered ? '清理筛选结果' : '清理记录'}
+              </Button>
+            )}
+            <Button icon={<RotateCw size={16} />} onClick={() => actions.retry()}>
+              重试失败项
+            </Button>
+          </>
         }
       />
       <section className="panel">
         <Space wrap className="filters">
           <Input
-            placeholder="搜索备份名称"
+            placeholder="搜索任务名称"
             allowClear
             value={name}
-            onChange={(e) => search(e.target.value)}
+            onChange={(e) => {
+              setSelected([]);
+              search(e.target.value);
+            }}
           />
           <Select
             aria-label="任务状态"
             value={status}
-            onChange={setStatus}
+            onChange={(v) => {
+              setSelected([]);
+              setStatus(v);
+            }}
             options={[
               '全部状态',
               '运行中',
@@ -259,11 +287,15 @@ export function HistoryPage({ actions, initialFilter }: { actions: TaskActions; 
           <Select
             aria-label="任务时间"
             value={time}
-            onChange={setTime}
+            onChange={(v) => {
+              setSelected([]);
+              setTime(v);
+            }}
             options={['全部时间', '今天', '昨天', '最近 7 天'].map((value) => ({ value }))}
           />
           <Button
             onClick={() => {
+              setSelected([]);
               search('');
               setStatus('全部状态');
               setTime('全部时间');
@@ -272,7 +304,12 @@ export function HistoryPage({ actions, initialFilter }: { actions: TaskActions; 
             重置
           </Button>
         </Space>
-        <TaskTable tasks={rows} actions={actions} />
+        <TaskTable
+          tasks={rows}
+          actions={actions}
+          selected={checked.map((t) => t.id)}
+          onSelect={setSelected}
+        />
         <div className="table-foot">共 {rows.length} 条记录</div>
       </section>
     </>

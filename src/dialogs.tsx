@@ -17,8 +17,9 @@ import {
 } from 'antd';
 import { ChevronRight, FileText, Folder, FolderPlus } from 'lucide-react';
 import { desktop, isDesktop } from './desktop';
-import { getDirectories, isHttpUrl, isRemotePath } from './demo-service';
-import { useDemo } from './store';
+import { isHttpUrl, isRemotePath } from './config';
+import { Service } from './mygo';
+import { useBackup } from './store';
 import { duration, failedCount, formatTime, uid, speed } from './model';
 import type { Backup, Connection, FileResult, Task } from './model';
 import { Status, TaskButtons } from './components';
@@ -36,40 +37,58 @@ export function ConnectionForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { dispatch } = useDemo();
+  const { runAction } = useBackup();
   const [form] = Form.useForm<Connection & { password: string }>();
+  const protocol = Form.useWatch('protocol', form) ?? value?.protocol ?? 'webdav';
+  const isAList = protocol === 'alist';
+  const legacy = value?.protocol === 'alist' && !value.username;
+  const keepSecret = value?.protocol === protocol && !legacy;
   const [result, setResult] = useState<{ success: boolean; text: string }>();
   useEffect(() => {
     if (open) {
       form.resetFields();
-      form.setFieldsValue(value ?? { name: '', url: '', username: '', password: '' });
+      form.setFieldsValue(value ?? { protocol: 'webdav', name: '', url: '', username: '', password: '' });
       setResult(undefined);
     }
   }, [open, value, form]);
+  const [busy, setBusy] = useState(false);
+  function connection(v: Connection): Connection {
+    return {
+      id: value?.id ?? uid(),
+      protocol: v.protocol,
+      name: v.name.trim(),
+      url: v.url.trim(),
+      username: v.username.trim(),
+      status: result?.success ? '已连接' : result ? '连接失败' : '未测试',
+    };
+  }
   const test = async () => {
+    const v = await form.validateFields().catch(() => undefined);
+    if (!v) return;
+    setBusy(true);
     try {
-      const v = await form.validateFields();
-      const success = v.password !== 'error';
-      setResult({
-        success,
-        text: success ? '模拟连接成功，响应时间 38 ms' : '模拟连接失败：401 Unauthorized，用户名或密码错误',
-      });
-    } catch {
-      /* Form displays validation errors. */
+      const ms = await Service.check(connection(v), v.password ?? '', false);
+      setResult({ success: true, text: '连接成功，响应时间 ' + ms + ' ms' });
+    } catch (e) {
+      setResult({ success: false, text: String(e) });
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <Modal
-      title={value ? '编辑 WebDAV 连接' : '新建 WebDAV 连接'}
+      title={value ? '编辑连接' : '新建连接'}
       open={open}
       onCancel={onClose}
       destroyOnHidden
       footer={
         <div className="modal-footer">
-          <Button onClick={test}>测试连接</Button>
+          <Button loading={busy} onClick={test}>
+            测试连接
+          </Button>
           <span className="spacer" />
           <Button onClick={onClose}>取消</Button>
-          <Button type="primary" onClick={() => form.submit()}>
+          <Button type="primary" disabled={busy} onClick={() => form.submit()}>
             保存连接
           </Button>
         </div>
@@ -77,29 +96,44 @@ export function ConnectionForm({
     >
       <Form
         form={form}
+        disabled={busy}
         layout="vertical"
-        onValuesChange={() => setResult(undefined)}
-        onFinish={(v) => {
-          dispatch({
-            type: 'saveConnection',
-            value: {
-              id: value?.id ?? uid(),
-              name: v.name.trim(),
-              url: v.url.trim(),
-              username: v.username.trim(),
-              status: result?.success ? '已连接' : result ? '连接失败' : '未测试',
-            },
-          });
+        onValuesChange={(changed) => {
+          setResult(undefined);
+          if (changed.protocol) {
+            form.setFieldValue('password', '');
+            if (changed.protocol === 'alist') {
+              const url = form.getFieldValue('url') ?? '';
+              form.setFieldValue('url', url.replace(/\/dav\/?$/i, ''));
+            }
+          }
+        }}
+        onFinish={async (v) => {
+          setBusy(true);
+          const ok = await runAction(() => Service.saveConnection(connection(v), v.password ?? ''));
+          setBusy(false);
+          if (!ok) return;
           onSaved();
           onClose();
         }}
       >
+        <Form.Item label="连接类型" name="protocol" rules={[required]}>
+          <Radio.Group
+            optionType="button"
+            buttonStyle="solid"
+            options={[
+              { label: 'WebDAV', value: 'webdav' },
+              { label: 'AList', value: 'alist' },
+            ]}
+          />
+        </Form.Item>
         <Form.Item label="连接名称" name="name" rules={[required]}>
           <Input placeholder="例如：家庭 NAS" />
         </Form.Item>
         <Form.Item
           label="服务器地址"
           name="url"
+          extra={isAList ? '填写 AList 站点根地址，无需添加 /dav 或 /api。' : undefined}
           rules={[
             required,
             {
@@ -110,18 +144,34 @@ export function ConnectionForm({
             },
           ]}
         >
-          <Input placeholder="https://nas.example.com/dav/" />
+          <Input placeholder={isAList ? 'https://nas.example.com:5244' : 'https://nas.example.com/dav/'} />
         </Form.Item>
         <Form.Item label="用户名" name="username" rules={[required]}>
-          <Input autoComplete="off" placeholder="输入用户名" />
+          <Input autoComplete="username" placeholder={isAList ? '输入 AList 用户名' : '输入用户名'} />
         </Form.Item>
-        <Form.Item label="密码" name="password" rules={value ? [] : [required]}>
+        <Form.Item
+          label="密码"
+          name="password"
+          rules={keepSecret ? [] : [required]}
+          extra={
+            isAList
+              ? legacy
+                ? '此连接仍可使用原凭据。保存账号密码后将启用自动登录。'
+                : '使用 AList 登录密码，登录过期后会自动重新登录。'
+              : undefined
+          }
+        >
           <Input.Password
             autoComplete="new-password"
-            placeholder={value ? '留空保持演示配置' : '输入演示密码'}
+            placeholder={
+              keepSecret ? '留空保留已保存的密码' : isAList ? '输入 AList 登录密码' : '输入密码或应用密码'
+            }
           />
         </Form.Item>
-        <p className="muted">交互演示，请勿填写真实密码。输入 error 可演示认证失败；密码不会保存。</p>
+        <p className="muted">
+          凭据由 Windows 加密保存。建议使用 HTTPS，HTTP 会明文传输凭据。
+          {value && '更改类型、地址或用户名需重新输入凭据，并会停用关联备份。'}
+        </p>
         {result ? (
           <Alert
             className="form-alert"
@@ -143,29 +193,52 @@ export function RemoteBrowser({
   onClose: () => void;
   onPick?: (path: string) => void;
 }) {
-  const { state, dispatch } = useDemo();
+  const { state, runAction } = useBackup();
   const { message } = App.useApp();
   const [path, setPath] = useState('/');
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const dirs = getDirectories(state, connectionId);
+  const [dirs, setDirs] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let disposed = false;
+    setLoading(true);
+    setError('');
+    setDirs([]);
+    Service.folders(connectionId, path)
+      .then((items) => {
+        if (!disposed) setDirs(items);
+      })
+      .catch((e) => {
+        if (!disposed) setError(String(e));
+      })
+      .finally(() => {
+        if (!disposed) setLoading(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [connectionId, path, revision]);
   const connection = state.connections.find((c) => c.id === connectionId);
   const parts = path.split('/').filter(Boolean);
-  const create = () => {
+  const create = async () => {
     const trimmed = name.trim();
     if (
       !trimmed ||
       /[\\/\u0000-\u001f]/.test(trimmed) ||
       ['.', '..', '__proto__', 'constructor', 'prototype'].includes(trimmed) ||
-      (dirs[path] ?? []).includes(trimmed)
+      dirs.includes(trimmed)
     ) {
       message.error('文件夹名称无效或已存在');
       return;
     }
-    dispatch({ type: 'mkdir', connectionId, path, name: trimmed });
+    if (!(await runAction(() => Service.mkdir(connectionId, path + trimmed)))) return;
+    reload((n) => n + 1);
     setCreating(false);
     setName('');
-    message.success('已创建模拟文件夹');
+    message.success('已创建远程文件夹');
   };
   return (
     <Modal
@@ -179,6 +252,7 @@ export function RemoteBrowser({
           {onPick ? (
             <Button
               type="primary"
+              disabled={loading || !!error}
               onClick={() => {
                 onPick(path);
                 onClose();
@@ -190,7 +264,6 @@ export function RemoteBrowser({
         </Space>
       }
     >
-      <Alert title="这是模拟远程目录，不会访问 WebDAV 服务器。" type="info" showIcon />
       <div className="remote-toolbar">
         <Breadcrumb
           items={[
@@ -213,14 +286,27 @@ export function RemoteBrowser({
             })),
           ]}
         />
-        <Button size="small" icon={<FolderPlus size={15} />} onClick={() => setCreating(true)}>
+        <Button
+          disabled={loading || !!error}
+          size="small"
+          icon={<FolderPlus size={15} />}
+          onClick={() => setCreating(true)}
+        >
           新建文件夹
         </Button>
       </div>
       <div className="remote-path">{path}</div>
       <div className="remote-list">
-        {(dirs[path] ?? []).length ? (
-          (dirs[path] ?? []).map((dir) => (
+        {loading ? (
+          <p>正在读取远程目录…</p>
+        ) : error ? (
+          <Alert
+            type="error"
+            title={error}
+            action={<Button onClick={() => reload((n) => n + 1)}>重试</Button>}
+          />
+        ) : dirs.length ? (
+          dirs.map((dir) => (
             <button key={dir} className="remote-item" onClick={() => setPath(`${path}${dir}/`)}>
               <Folder color="#4797ff" fill="#4797ff" fillOpacity={0.75} size={23} />
               <span>{dir}</span>
@@ -261,7 +347,7 @@ export function BackupForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { state, dispatch } = useDemo();
+  const { state, runAction } = useBackup();
   const { message } = App.useApp();
   const [form] = Form.useForm<Backup>();
   const [browsing, setBrowsing] = useState<string>();
@@ -276,7 +362,7 @@ export function BackupForm({
           local: '',
           connectionId: state.connections[0]?.id,
           remote: '/',
-          mode: '实时',
+          mode: '手动',
           time: '09:00',
           exclude: '*.tmp\nnode_modules/\n.git/',
         },
@@ -308,21 +394,23 @@ export function BackupForm({
         <Form
           form={form}
           layout="vertical"
-          onFinish={(v) => {
-            dispatch({
-              type: 'saveBackup',
-              value: {
-                ...v,
-                name: v.name.trim(),
-                local: v.local.trim(),
-                remote: v.remote.trim(),
-                id: value?.id ?? uid(),
-                enabled: value?.enabled ?? true,
-                color: value?.color ?? '#448eff',
-                time: v.time || '09:00',
-                exclude: v.exclude ?? '',
-              },
-            });
+          onFinish={async (v) => {
+            if (
+              !(await runAction(() =>
+                Service.saveBackup({
+                  ...v,
+                  name: v.name.trim(),
+                  local: v.local.trim(),
+                  remote: v.remote.trim(),
+                  id: value?.id ?? uid(),
+                  enabled: value?.enabled ?? true,
+                  color: value?.color ?? '#448eff',
+                  time: v.time || '09:00',
+                  exclude: v.exclude ?? '',
+                }),
+              ))
+            )
+              return;
             onSaved();
             onClose();
             message.success('备份配置已保存');
@@ -347,13 +435,12 @@ export function BackupForm({
               ) : null}
             </Space.Compact>
           </Form.Item>
-          <Form.Item
-            label="WebDAV 连接"
-            name="connectionId"
-            rules={[{ required: true, message: '请选择连接' }]}
-          >
+          <Form.Item label="目标连接" name="connectionId" rules={[{ required: true, message: '请选择连接' }]}>
             <Select
-              options={state.connections.map((c) => ({ label: c.name, value: c.id }))}
+              options={state.connections.map((c) => ({
+                label: c.name + ' · ' + (c.protocol === 'alist' ? 'AList' : 'WebDAV'),
+                value: c.id,
+              }))}
               onChange={() => form.setFieldValue('remote', '/')}
             />
           </Form.Item>
@@ -398,18 +485,20 @@ export function BackupForm({
               <Input type="time" />
             </Form.Item>
           ) : null}
-          <Form.Item
-            label="排除规则"
-            name="exclude"
-            extra="每行一条，例如 *.tmp、node_modules/；演示版仅保存规则。"
-          >
+          <Form.Item label="排除规则" name="exclude" extra="每行一条，例如 *.tmp、node_modules/。">
             <Input.TextArea rows={3} />
           </Form.Item>
           <Alert
             type="info"
             showIcon
             title="单向备份"
-            description="新增时上传，修改时覆盖，本地删除后保留远程文件。演示版仅模拟执行，不扫描或上传文件。"
+            description={
+              (mode === '实时'
+                ? '启用后立即备份并监听变化。'
+                : mode === '定时'
+                  ? '应用运行时每天按设定时间备份。'
+                  : '点击立即备份后开始上传。') + '远程同名文件将被覆盖，本地删除后保留远程文件。'
+            }
           />
         </Form>
       </Modal>
@@ -432,8 +521,26 @@ export function TaskDetails({
   actions: TaskActions;
   onClose: () => void;
 }) {
-  const successful = task.files.filter((f) => f.status === '成功').length;
-  const skipped = task.files.filter((f) => f.status === '跳过').length;
+  const [files, setFiles] = useState<FileResult[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let disposed = false;
+    Service.files(task.id)
+      .then((items) => {
+        if (!disposed) {
+          setFiles(items);
+          setError('');
+        }
+      })
+      .catch((e) => {
+        if (!disposed) setError(String(e));
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [task.id, task.done, task.total, task.status]);
+  const successful = files.filter((f) => f.status === '成功').length;
+  const skipped = files.filter((f) => f.status === '跳过').length;
   return (
     <Modal
       open
@@ -447,6 +554,7 @@ export function TaskDetails({
         </Space>
       }
     >
+      {(task.error || error) && <Alert type="error" title={task.error || error} />}
       <Descriptions
         size="small"
         column={2}
@@ -456,11 +564,11 @@ export function TaskDetails({
           { key: 'local', label: '本地目录', children: task.local, span: 2 },
           { key: 'remote', label: '目标目录', children: `${task.connectionName} · ${task.remote}`, span: 2 },
           { key: 'elapsed', label: '耗时', children: duration(task.elapsed) },
-          { key: 'speed', label: '模拟速度', children: speed(task).toFixed(2) + ' MB/s' },
+          { key: 'speed', label: '上传速度', children: speed(task).toFixed(2) + ' MB/s' },
           {
             key: 'file',
             label: '当前文件',
-            children: task.files.find((f) => f.status === '等待')?.path ?? '—',
+            children: task.current || '—',
             span: 2,
           },
         ]}
@@ -478,8 +586,8 @@ export function TaskDetails({
       <Table<FileResult>
         size="small"
         rowKey="path"
-        dataSource={task.files}
-        pagination={false}
+        dataSource={files}
+        pagination={{ pageSize: 12, hideOnSinglePage: true }}
         scroll={{ x: 500 }}
         columns={[
           {

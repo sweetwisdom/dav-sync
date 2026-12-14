@@ -21,6 +21,12 @@ export default defineConfig({
     // Keep the port in sync with devUrl in mygo.config.ts.
     port: 5173,
     strictPort: true,
+    fs: {
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '**/design/dav-demo.txt',
+      ],
+    },
     // The development app and the packaged builds are not the page's.
     watch: { ignored: ['**/.mygo/**', '**/build/**'] },
   },

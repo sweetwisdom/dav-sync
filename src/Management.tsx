@@ -1,17 +1,21 @@
-import { useState } from 'react';
 import { Alert, App, Button, Space, Switch, Table } from 'antd';
-import { Cloud, Plus } from 'lucide-react';
-import { createTask, isActive } from './model';
+import { Cloud, Plus, FolderOpen, Pencil, Copy, Trash2, Play, Plug, Power } from 'lucide-react';
+import { copyText, useMenu } from './ContextMenu';
+import { isActive } from './model';
 import type { Backup, Connection, Page } from './model';
-import { useDemo } from './store';
+import { Service } from './mygo';
+import { useBackup } from './store';
 import { FolderName, PageHeading, Status } from './components';
-import { RemoteBrowser } from './dialogs';
 
-type Props<T> = { edit: (value?: T) => void; go: (page: Page) => void };
-export function Connections({ edit, go }: Props<Connection>) {
-  const { state, dispatch } = useDemo();
+type Props<T> = {
+  edit: (value?: T) => void;
+  go: (page: Page) => void;
+  browse: (id: string, dir?: string) => void;
+};
+export function Connections({ edit, go, browse }: Props<Connection>) {
+  const openMenu = useMenu();
+  const { state, runAction } = useBackup();
   const { modal, message } = App.useApp();
-  const [browser, setBrowser] = useState<string>();
   const related = (c: Connection) => state.backups.filter((b) => b.connectionId === c.id);
   function remove(c: Connection) {
     const links = related(c);
@@ -34,22 +38,20 @@ export function Connections({ edit, go }: Props<Connection>) {
       content: '远程文件仍会保留。',
       okText: '删除',
       okButtonProps: { danger: true },
-      onOk: () => dispatch({ type: 'deleteConnection', id: c.id }),
+      onOk: () => runAction(() => Service.remove('connection', c.id)),
     });
   }
   function test(c: Connection) {
-    if (c.status === '连接失败') {
-      message.error('模拟认证失败（401），请编辑连接后重试');
-      return;
-    }
-    dispatch({ type: 'saveConnection', value: { ...c, status: '已连接' } });
-    message.success('模拟连接成功，响应时间 38 ms');
+    void runAction(async () => {
+      const ms = await Service.check(c, '', true);
+      message.success('连接成功，响应时间 ' + ms + ' ms');
+    });
   }
   return (
     <>
       <PageHeading
-        title="WebDAV 连接"
-        subtitle="管理远程存储服务和访问凭据"
+        title="存储连接"
+        subtitle="管理 WebDAV 和 AList 连接及访问凭据"
         actions={
           <Button type="primary" icon={<Plus size={16} />} onClick={() => edit()}>
             新建连接
@@ -59,10 +61,20 @@ export function Connections({ edit, go }: Props<Connection>) {
       <section className="panel">
         <Table<Connection>
           dataSource={state.connections}
+          onRow={(c) => ({
+            onContextMenu: (e) =>
+              openMenu(e, [
+                { label: '浏览云盘', icon: FolderOpen, run: () => browse(c.id) },
+                { label: '测试连接', icon: Plug, run: () => test(c) },
+                { label: '复制地址', icon: Copy, run: () => copyText(c.url) },
+                { label: '编辑连接', icon: Pencil, run: () => edit(c) },
+                { label: '删除连接', icon: Trash2, danger: true, run: () => remove(c) },
+              ]),
+          })}
           rowKey="id"
           pagination={false}
           scroll={{ x: 820 }}
-          locale={{ emptyText: '尚未添加 WebDAV 连接' }}
+          locale={{ emptyText: '尚未添加存储连接' }}
           columns={[
             {
               title: '连接名称',
@@ -75,6 +87,7 @@ export function Connections({ edit, go }: Props<Connection>) {
                 </span>
               ),
             },
+            { title: '类型', dataIndex: 'protocol', render: (v) => (v === 'alist' ? 'AList' : 'WebDAV') },
             { title: '服务器地址', dataIndex: 'url', render: (v) => <span className="break">{v}</span> },
             { title: '连接状态', render: (_, c) => <Status value={c.status} /> },
             { title: '关联任务', render: (_, c) => related(c).length + ' 个' },
@@ -86,7 +99,7 @@ export function Connections({ edit, go }: Props<Connection>) {
                   <Button type="link" onClick={() => test(c)}>
                     测试
                   </Button>
-                  <Button type="link" onClick={() => setBrowser(c.id)}>
+                  <Button type="link" onClick={() => browse(c.id)}>
                     浏览
                   </Button>
                   <Button type="link" onClick={() => edit(c)}>
@@ -102,16 +115,21 @@ export function Connections({ edit, go }: Props<Connection>) {
         />
         <div className="table-foot">共 {state.connections.length} 个连接</div>
       </section>
-      {browser && <RemoteBrowser connectionId={browser} onClose={() => setBrowser(undefined)} />}
     </>
   );
 }
 
-export function Backups({ edit, go }: Props<Backup>) {
-  const { state, dispatch } = useDemo();
+export function Backups({ edit, go, browse }: Props<Backup>) {
+  const openMenu = useMenu();
+  const { state, runAction } = useBackup();
   const { modal, message } = App.useApp();
   const active = (b: Backup) => state.tasks.find((t) => t.backupId === b.id && isActive(t));
   const target = (b: Backup) => state.connections.find((c) => c.id === b.connectionId);
+  async function toggle(b: Backup) {
+    const enabled = !b.enabled;
+    if (await runAction(() => Service.saveBackup({ ...b, enabled })))
+      message.success(enabled ? '已启用备份计划' : '已停用备份计划');
+  }
   function remove(b: Backup) {
     if (active(b)) {
       message.warning('请先取消正在执行或已暂停的任务');
@@ -122,16 +140,16 @@ export function Backups({ edit, go }: Props<Backup>) {
       content: '仅删除备份配置，保留本地文件、远程文件和历史记录。',
       okText: '删除',
       okButtonProps: { danger: true },
-      onOk: () => dispatch({ type: 'deleteBackup', id: b.id }),
+      onOk: () => runAction(() => Service.remove('backup', b.id)),
     });
   }
-  function run(b: Backup) {
+  async function run(b: Backup) {
     const connection = target(b);
     if (!connection) {
       message.error('请先选择目标连接');
       return;
     }
-    if (!active(b)) dispatch({ type: 'start', task: createTask(b, connection) });
+    if (!active(b) && !(await runAction(() => Service.start(b.id)))) return;
     go('history');
   }
   return (
@@ -149,12 +167,33 @@ export function Backups({ edit, go }: Props<Backup>) {
         className="notice"
         showIcon
         type="info"
-        title="新增文件自动上传，修改文件覆盖更新。本地删除文件时，远程副本仍会保留。"
+        title="执行备份时上传新增和修改的文件，覆盖远程同名文件。本地删除文件时，远程副本仍会保留。"
       />
       <section className="panel">
         <Table<Backup>
           rowKey="id"
           dataSource={state.backups}
+          onRow={(b) => ({
+            onContextMenu: (e) =>
+              openMenu(e, [
+                {
+                  label: active(b) ? '查看任务' : '立即备份',
+                  icon: Play,
+                  run: () => run(b),
+                  disabled: !b.enabled && !active(b),
+                },
+                { label: '浏览目标目录', icon: FolderOpen, run: () => browse(b.connectionId, b.remote) },
+                { label: '复制本地路径', icon: Copy, run: () => copyText(b.local) },
+                {
+                  label: b.enabled ? '停用计划' : '启用计划',
+                  icon: Power,
+                  run: () => toggle(b),
+                  disabled: !!active(b),
+                },
+                { label: '编辑备份', icon: Pencil, run: () => edit(b) },
+                { label: '删除配置', icon: Trash2, danger: true, run: () => remove(b) },
+              ]),
+          })}
           pagination={false}
           scroll={{ x: 820 }}
           locale={{ emptyText: '点击“新建备份”添加第一个文件夹' }}
@@ -187,10 +226,8 @@ export function Backups({ edit, go }: Props<Backup>) {
                 <Switch
                   aria-label={'启用' + b.name}
                   checked={b.enabled}
-                  onChange={(enabled) => {
-                    dispatch({ type: 'saveBackup', value: { ...b, enabled } });
-                    message.success(enabled ? '已启用备份计划' : '已停用备份计划');
-                  }}
+                  disabled={!!active(b)}
+                  onChange={() => toggle(b)}
                 />
               ),
             },

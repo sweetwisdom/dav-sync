@@ -566,6 +566,169 @@ h2 {
   min-height: 180px;
   margin-top: 12px;
 }
+.cloud-view {
+  min-height: calc(100dvh - 108px);
+}
+.cloud-empty {
+  padding: 76px 16px;
+}
+.cloud-tools,
+.cloud-name,
+.app-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cloud-tools {
+  padding: 15px 18px;
+  flex-wrap: wrap;
+}
+.cloud-select {
+  width: 208px;
+}
+.cloud-path {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 130px;
+  height: 34px;
+  padding: 0 3px;
+  border: 1px solid #d9dfe8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.cloud-path:hover {
+  border-color: #91caff;
+}
+.cloud-path:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px #1677ff18;
+}
+.cloud-trail,
+.cloud-path input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--text);
+}
+.cloud-path input {
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+}
+.cloud-trail {
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+  user-select: none;
+  cursor: text;
+}
+.path-segment {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: max-content;
+}
+.path-segment:last-child {
+  max-width: 100%;
+}
+.cloud-trail:has([aria-hidden="true"].path-segment) .path-segment:last-child {
+  max-width: calc(100% - 30px);
+}
+.path-segment[aria-hidden="true"] {
+  position: absolute;
+  visibility: hidden;
+}
+.path-segment > svg {
+  color: #98a2b3;
+}
+.cloud-path button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 26px;
+  gap: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #52617a;
+}
+.cloud-path button span {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.path-segment button {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.cloud-path button[aria-current] {
+  color: var(--text);
+  font-weight: 500;
+}
+.cloud-path button:hover {
+  background: #eaf3ff;
+  color: var(--blue);
+}
+.cloud-path .path-copy {
+  color: #738197;
+  margin-left: 3px;
+}
+.cloud-tools .cloud-search {
+  width: 206px;
+}
+.cloud-name {
+  padding: 3px 0;
+  text-align: left;
+  color: var(--text);
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.cloud-name:hover {
+  color: var(--blue);
+}
+.app-menu {
+  position: fixed;
+  z-index: 4000;
+  min-width: 174px;
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  padding: 5px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 5px 22px #18223021, 0 2px 5px #18223009;
+}
+.app-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  border-radius: 5px;
+  padding: 9px 12px;
+}
+.app-menu button:enabled:hover,
+.app-menu button:focus-visible {
+  background: #edf5ff;
+  color: var(--blue);
+  outline: none;
+}
+.app-menu button.destructive {
+  color: #d92d20;
+}
+.app-menu button.destructive:enabled:hover {
+  color: #c3221a;
+  background: #fff1ef;
+}
+.app-menu button:disabled {
+  color: #b3bdca;
+  cursor: default;
+}
 pre {
   font:
     12px/2 Consolas,
@@ -619,12 +782,6 @@ pre {
   }
   .brand small {
     display: none;
-  }
-  .brand::after {
-    content: '演示版';
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 400;
   }
   .stat {
     padding: 15px;

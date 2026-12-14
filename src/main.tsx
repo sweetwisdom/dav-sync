@@ -2,10 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App as AntApp, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { DemoProvider } from './store';
+import { BackupProvider } from './store';
 import App from './App';
+import { MenuProvider } from './ContextMenu';
 import 'antd/dist/reset.css';
 import './styles.css';
+
+// Suppress WebView2 commands even while the app is loading or a dialog consumes the event.
+document.addEventListener('contextmenu', (event) => event.preventDefault(), true);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -30,9 +34,11 @@ createRoot(document.getElementById('root')!).render(
       }}
     >
       <AntApp>
-        <DemoProvider>
-          <App />
-        </DemoProvider>
+        <BackupProvider>
+          <MenuProvider>
+            <App />
+          </MenuProvider>
+        </BackupProvider>
       </AntApp>
     </ConfigProvider>
   </StrictMode>,

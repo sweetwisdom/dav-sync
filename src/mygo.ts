@@ -2,13 +2,125 @@
 
 import { bind } from "mygo-runtime";
 
+// ---- Types ----
+
+export interface Backup {
+  id: string;
+  name: string;
+  local: string;
+  connectionId: string;
+  remote: string;
+  mode: string;
+  time: string;
+  exclude: string;
+  enabled: boolean;
+  color: string;
+}
+
+export interface CloudEntry {
+  name: string;
+  directory: boolean;
+  size: number;
+  modified: number;
+}
+
+export interface Config {
+  version: number;
+  connections: Connection[];
+  backups: Backup[];
+  preferences: Preferences;
+}
+
+export interface Connection {
+  id: string;
+  protocol: Protocol;
+  name: string;
+  url: string;
+  username: string;
+  status: string;
+}
+
+export interface FileResult {
+  path: string;
+  size: string;
+  status: string;
+  error?: string;
+}
+
+export interface Preferences {
+  startup: boolean;
+  tray: boolean;
+  success: boolean;
+  failure: boolean;
+  concurrent: number;
+  limit: string;
+  history: string;
+}
+
+export type Protocol = "webdav" | "alist";
+
+export interface Snapshot {
+  config: Config;
+  tasks: Task[];
+  logs: string[];
+  rates: number[];
+  warning: string;
+}
+
+export interface Task {
+  id: string;
+  uploadConnectionId?: string;
+  backupId: string;
+  name: string;
+  local: string;
+  remote: string;
+  connectionName: string;
+  color: string;
+  status: string;
+  startedAt: number;
+  elapsed: number;
+  progress: number;
+  total: number;
+  done: number;
+  failed: number;
+  skipped: number;
+  current: string;
+  size: string;
+  rate: number;
+  error?: string;
+}
+
 // ---- Services ----
 
-/** Desktop exposes only the native capabilities used by the demo. */
+/** Desktop provides native window and folder controls. */
 export const Desktop = {
   /** ChooseDirectory returns an absolute path, or an empty string on cancellation. */
   chooseDirectory: bind<[], string>("Desktop.ChooseDirectory", () => []),
   close: bind<[], void>("Desktop.Close", () => []),
   minimize: bind<[], void>("Desktop.Minimize", () => []),
   toggleMaximize: bind<[], void>("Desktop.ToggleMaximize", () => []),
+} as const;
+
+export const Service = {
+  check: bind<[Connection, string, boolean], number>("Service.Check", (c: Connection, password: string, saved: boolean) => [c, password, saved]),
+  control: bind<[string, string], void>("Service.Control", (id: string, action: string) => [id, action]),
+  /** Remove only the finished rows the user saw when confirming the operation. */
+  deleteRecords: bind<[string[]], number>("Service.DeleteRecords", (ids: string[]) => [ids]),
+  /** Check the current listing before deleting, including the directory flag supplied by the confirmation dialog. */
+  deleteRemote: bind<[string, string, boolean, string], void>("Service.DeleteRemote", (id: string, p: string, directory: boolean, confirmation: string) => [id, p, directory, confirmation]),
+  downloadRemote: bind<[string, string], string>("Service.DownloadRemote", (id: string, p: string) => [id, p]),
+  files: bind<[string], FileResult[]>("Service.Files", (id: string) => [id]),
+  folders: bind<[string, string], string[]>("Service.Folders", (id: string, p: string) => [id, p]),
+  importConfig: bind<[Config], void>("Service.ImportConfig", (c: Config) => [c]),
+  listCloud: bind<[string, string], CloudEntry[]>("Service.ListCloud", (id: string, dir: string) => [id, dir]),
+  mkdir: bind<[string, string], void>("Service.Mkdir", (id: string, p: string) => [id, p]),
+  remove: bind<[string, string], void>("Service.Remove", (kind: string, id: string) => [kind, id]),
+  retry: bind<[string], void>("Service.Retry", (id: string) => [id]),
+  saveBackup: bind<[Backup], void>("Service.SaveBackup", (b: Backup) => [b]),
+  saveConnection: bind<[Connection, string], void>("Service.SaveConnection", (c: Connection, password: string) => [c, password]),
+  settings: bind<[Preferences], void>("Service.Settings", (p: Preferences) => [p]),
+  snapshot: bind<[], Snapshot>("Service.Snapshot", () => []),
+  start: bind<[string], void>("Service.Start", (id: string) => [id]),
+  /** Only files selected in the native dialog can enter an upload batch. */
+  uploadFiles: bind<[string, string], string>("Service.UploadFiles", (id: string, dir: string) => [id, dir]),
 } as const;

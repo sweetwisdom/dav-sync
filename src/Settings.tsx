@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { App, Button, Modal, Select, Space, Switch } from 'antd';
 import { Bell, Download, FileText, Gauge, History, Monitor, Upload } from 'lucide-react';
 import { downloadText, PageHeading, Panel } from './components';
-import { useDemo } from './store';
-import { exportConfig, parseConfig } from './demo-service';
+import { Service } from './mygo';
+import { useBackup } from './store';
+import { exportConfig, parseConfig } from './config';
 import { options } from './model';
 import type { Preferences } from './model';
 
@@ -21,22 +22,18 @@ function Row({ label, desc, children }: { label: string; desc: string; children:
 }
 
 export default function SettingsPage() {
-  const { state, dispatch } = useDemo();
+  const { state, runAction } = useBackup();
   const { message, modal } = App.useApp();
   const [logs, showLogs] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  function update(value: Partial<Preferences>) {
-    dispatch({ type: 'preferences', value: { ...state.preferences, ...value } });
-    message.success('演示设置已更新');
+  async function update(value: Partial<Preferences>) {
+    if (!(await runAction(() => Service.settings({ ...state.preferences, ...value })))) return;
+    message.success('设置已保存');
   }
   function toggle(key: 'startup' | 'tray' | 'success' | 'failure', label: string, desc: string) {
     return (
       <Row label={label} desc={desc}>
-        <Switch
-          aria-label={label}
-          checked={state.preferences[key]}
-          onChange={(value) => update({ [key]: value })}
-        />
+        <Switch aria-label={label} disabled checked={false} />
       </Row>
     );
   }
@@ -62,11 +59,11 @@ export default function SettingsPage() {
           config.connections.length +
           ' 个连接和 ' +
           config.backups.length +
-          ' 个备份替换当前配置，并清空本次演示的任务记录与远程目录。',
+          ' 个备份替换当前配置及凭据，保留任务历史。导入后请重新填写账号密码、核对目录并启用备份。',
         okText: '确认导入',
-        onOk: () => {
-          dispatch({ type: 'import', config });
-          message.success('配置已导入，连接需要重新测试');
+        onOk: async () => {
+          if (!(await runAction(() => Service.importConfig(config)))) return;
+          message.success('配置已导入，请补全凭据后启用备份');
         },
       });
     } catch {
@@ -76,7 +73,7 @@ export default function SettingsPage() {
   const saveLogs = () => downloadText('CloudVault.log', state.logs.join('\n'));
   return (
     <>
-      <PageHeading title="设置" subtitle="偏好设置仅在本次演示中生效，关闭窗口将直接退出。" />
+      <PageHeading title="设置" subtitle="关闭窗口会退出应用并停止备份。开机启动、托盘和系统通知暂不可用。" />
       <div className="settings">
         <Panel
           title={
@@ -139,7 +136,7 @@ export default function SettingsPage() {
             </>
           }
         >
-          <Row label="导入与导出" desc="配置文件包含连接地址、备份规则和偏好设置，不包含密码。">
+          <Row label="导入与导出" desc="配置文件包含连接类型、地址、备份规则和偏好设置，不包含密码或 Token。">
             <Space wrap>
               <Button onClick={() => input.current?.click()} icon={<Upload size={16} />}>
                 导入配置

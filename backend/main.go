@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 )
 
-// Desktop exposes only the native capabilities used by the demo.
+// Desktop provides native window and folder controls.
 type Desktop struct {
 	window *mygo.Window
 }
@@ -29,9 +32,23 @@ func (d *Desktop) ChooseDirectory() (string, error) {
 }
 
 func main() {
+	if os.Getenv("MYGO_GENERATE") == "" && !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	desktop := &Desktop{}
-	mygo.Bind(desktop)
+	service := &Service{}
+	mygo.Bind(desktop, service)
 	mygo.App.WhenReady(func() {
+		dir, err := os.UserConfigDir()
+		if err == nil {
+			err = service.open(filepath.Join(dir, "CloudVault"))
+		}
+		service.initErr = err
+		if err == nil {
+			go service.schedule(ctx)
+		}
 		desktop.window = mygo.NewWindow(mygo.WindowOptions{
 			Title: "云栈备份", Width: 1280, Height: 820,
 			MinWidth: 760, MinHeight: 600,

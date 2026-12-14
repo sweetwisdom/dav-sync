@@ -1,5 +1,6 @@
 import { Button, Progress, Space, Table, Tag, Tooltip } from 'antd';
-import { FileText, Folder, Pause, Play, RotateCw, X } from 'lucide-react';
+import { FileText, Folder, Pause, Play, RotateCw, X, Copy, Trash2 } from 'lucide-react';
+import { copyText, useMenu } from './ContextMenu';
 import type { ReactNode } from 'react';
 import { duration, failedCount, formatTime, isActive, speed } from './model';
 import type { Task } from './model';
@@ -114,6 +115,7 @@ export function IconButton({
   );
 }
 export interface TaskActions {
+  remove: (tasks: Task[], scope?: string) => void;
   details: (task: Task) => void;
   toggle: (task: Task) => void;
   cancel: (task: Task) => void;
@@ -145,37 +147,79 @@ export function TaskButtons({
           <IconButton title="取消任务" icon={<X size={16} />} onClick={() => actions.cancel(task)} danger />
         </>
       ) : null}
-      {failedCount(task) ? (
+      {failedCount(task) && !isActive(task) ? (
         <IconButton title="重试失败文件" icon={<RotateCw size={16} />} onClick={() => actions.retry(task)} />
       ) : null}
+      {!isActive(task) && (
+        <IconButton
+          title="删除记录"
+          icon={<Trash2 size={16} />}
+          onClick={() => actions.remove([task])}
+          danger
+        />
+      )}
     </Space>
   );
 }
 export function TaskTable({
   tasks,
   actions,
+  selected,
+  onSelect,
   compact = false,
 }: {
   tasks: Task[];
   actions: TaskActions;
+  selected?: string[];
+  onSelect?: (ids: string[]) => void;
   compact?: boolean;
 }) {
+  const openMenu = useMenu();
   return (
     <Table<Task>
+      rowSelection={
+        onSelect
+          ? {
+              selectedRowKeys: selected,
+              onChange: (keys) => onSelect(keys.map(String)),
+              getCheckboxProps: (t) => ({ disabled: isActive(t), 'aria-label': '选择记录 ' + t.name }),
+            }
+          : undefined
+      }
+      onRow={(task) => ({
+        onContextMenu: (e) =>
+          openMenu(e, [
+            { label: '任务详情', icon: FileText, run: () => actions.details(task) },
+            { label: '复制本地路径', icon: Copy, run: () => copyText(task.local) },
+            { label: '复制远程路径', icon: Copy, run: () => copyText(task.remote) },
+            ...(isActive(task)
+              ? [
+                  {
+                    label: task.status === '已暂停' ? '恢复任务' : '暂停任务',
+                    icon: task.status === '已暂停' ? Play : Pause,
+                    run: () => actions.toggle(task),
+                  },
+                  { label: '取消任务', icon: X, run: () => actions.cancel(task), danger: true },
+                ]
+              : []),
+            ...(failedCount(task) && !isActive(task)
+              ? [{ label: '重试失败文件', icon: RotateCw, run: () => actions.retry(task) }]
+              : []),
+            ...(!isActive(task)
+              ? [{ label: '删除记录', icon: Trash2, danger: true, run: () => actions.remove([task]) }]
+              : []),
+          ]),
+      })}
       rowKey="id"
       dataSource={tasks}
       pagination={compact ? false : { pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }}
       scroll={{ x: compact ? 780 : 980 }}
       columns={[
         {
-          title: '备份名称',
+          title: '任务名称',
           key: 'name',
           render: (_, t) => (
-            <FolderName
-              name={t.name}
-              color={t.color}
-              path={isActive(t) ? t.files.find((f) => f.status === '等待')?.path : undefined}
-            />
+            <FolderName name={t.name} color={t.color} path={isActive(t) ? t.current : undefined} />
           ),
         },
         ...(compact
@@ -237,7 +281,7 @@ export function TaskTable({
         emptyText: (
           <div className="empty">
             <FileText size={30} />
-            <p>暂无任务记录，立即运行一次备份试试</p>
+            <p>暂无任务记录</p>
           </div>
         ),
       }}
