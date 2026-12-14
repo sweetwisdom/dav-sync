@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+:root{--blue:#1677ff;--text:#182230;--muted:#8490a2;--line:#e9edf3;--bg:#f5f7fa;--green:#19ad74}
+body{margin:0;background:var(--bg);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;outline:none}
+button{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dce1e8;background:white;color:#344054;padding:0 14px;height:34px;border-radius:6px;transition:.15s}
+button:hover{color:var(--blue);border-color:var(--blue)}
+button.primary{background:var(--blue);color:white;border-color:var(--blue);box-shadow:0 2px 3px #1677ff18}
+button.primary:hover{background:#4096ff}
+button.link{border:none;background:none;color:var(--blue);padding:0 4px;height:28px;font-size:13px}
+button.danger{color:#ef4444}
+button.icon{padding:0;width:31px;height:31px;border:none;background:transparent;color:#667085}
+button.icon:hover{background:#edf3ff;color:var(--blue)}
+svg{display:inline-block;flex-shrink:0;vertical-align:middle}
+.titlebar{height:48px;display:flex;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding-left:19px;justify-content:space-between;user-select:none}
+.brand{display:flex;gap:10px;align-items:center;font-size:17px;font-weight:650;letter-spacing:.3px}
+.brand small{font-size:11px;font-weight:400;color:#98a2b3;letter-spacing:0}
+.window{display:flex;align-items:center;gap:1px}
+.window button{border:0;border-radius:0;height:47px;width:45px;color:#526071;background:transparent}
+.window button:hover{background:#f3f4f6}
+.window button:last-child:hover{background:#e5484d;color:white}
+.sep{height:18px;width:1px;background:var(--line);margin:0 9px}
+.shell{display:flex;height:calc(100vh - 48px);min-height:570px}
+aside{width:191px;flex-shrink:0;background:white;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 12px 14px}
+nav{display:flex;flex-direction:column;gap:5px}
+nav button{height:43px;border:none;justify-content:flex-start;padding:0 15px;gap:13px;background:transparent;border-radius:7px;color:#475467;font-size:14px}
+nav button:hover{background:#f5f7fa}
+nav button.active{background:#eaf3ff;color:#1677ff;font-weight:600}
+.navcount{margin-left:auto;background:#f1f3f6;color:#7a8697;font-size:11px;min-width:20px;padding:1px 5px;border-radius:5px}
+.active .navcount{background:#d6e9ff;color:#1677ff}
+.asidebottom{margin-top:auto}
+.asidebottom .line{margin:15px 5px;border-top:1px solid var(--line)}
+.service{padding:10px 12px;font-size:13px;color:#475467;display:flex;gap:9px;align-items:center}
+.dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;flex-shrink:0}
+.version{font-size:12px;color:#98a2b3;padding:0 12px 7px}
+main{min-width:0;flex:1;overflow:auto;padding:25px 28px 30px}
+.content{max-width:1500px;margin:auto}
+.flex,.between,.actions{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.actions{gap:10px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;letter-spacing:.2px;font-weight:650}
+h2{font-size:16px;font-weight:600}
+h3{font-size:14px;font-weight:600}
+.muted{color:var(--muted);font-size:13px}
+.small{font-size:12px}
+.heading{margin-bottom:21px;flex-wrap:wrap}
+.heading p{margin-top:4px}
+.card{background:white;border:1px solid #e8ecf2;border-radius:10px;box-shadow:0 2px 4px #25364a03;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.stat{padding:19px 20px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;gap:5px;transition:.2s}
+.stat:hover{border-color:#b5d6ff;box-shadow:0 3px 9px #1677ff0d}
+.statlabel{color:#667085;font-size:13px;margin-bottom:5px}
+.statnum{font-size:30px;line-height:1.25;font-weight:600;letter-spacing:-.8px}
+.tile{border-radius:12px;width:46px;height:46px;display:grid;place-items:center;flex-shrink:0}
+.panelhead{padding:18px 21px;min-height:59px}
+.panelhead .muted{font-size:12px}
+.live{display:grid;grid-template-columns:1.18fr 1fr;gap:18px;margin-bottom:18px}
+.transfer{padding:0 21px 21px}
+.folder{width:38px;height:38px;display:grid;place-items:center;flex-shrink:0;border-radius:8px;background:#edf5ff}
+.taskname{font-size:15px;font-weight:600}
+.path{display:flex;align-items:center;gap:7px;color:#7e899b;font-size:12px;margin-top:3px;min-width:0;overflow-wrap:anywhere}
+.file{margin:19px 0 9px;font-size:13px;color:#667085}
+.percent{color:#1677ff;font-size:14px;font-weight:600}
+.track{height:7px;background:#edf1f7;border-radius:10px;overflow:hidden}
+.track i{height:100%;background:#1677ff;border-radius:10px;display:block;transition:width .3s}
+.transferfoot{margin-top:11px;color:#8490a2;font-size:12px}
+.speed{padding:0 20px 13px}
+.speednum{font-size:25px;line-height:1.1;font-weight:600;letter-spacing:-.5px}
+.speednum small{font-size:13px;color:#667085;font-weight:400;letter-spacing:0}
+.chart{width:100%;height:112px;display:block;overflow:visible;margin-top:7px}
+.badge{font-size:12px;font-weight:400;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:4px;padding:3px 8px;background:#effaf4;color:#159b63}
+.badge .dot{width:6px;height:6px;background:currentColor}
+.blue{color:#1677ff;background:#edf5ff}
+.red{color:#e74b4b;background:#fff1f0}
+.orange{color:#d98500;background:#fff7e6}
+.gray{color:#7a8597;background:#f2f4f7}
+.purple{color:#7857df;background:#f3efff}
+.tablebox{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;white-space:nowrap}
+th{font-weight:500;background:#f8f9fc;color:#667085;font-size:12px}
+th,td{padding:13px 20px;border-bottom:1px solid #edf0f4}
+td{height:56px;color:#475467}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#f9fbfe}
+td:first-child{color:#243044;font-weight:500}
+td:last-child,th:last-child{text-align:right}
+td .flex{gap:9px}
+.tableicon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px}
+.tablecard{overflow:hidden}
+.tablecard .panelhead{padding-top:15px;padding-bottom:15px}
+.tablefoot{border-top:1px solid var(--line);padding:12px 20px;color:#8490a2;font-size:12px}
+.control{border:1px solid #dce1e8;border-radius:6px;background:white;padding:7px 11px;min-width:0;color:#344054;height:36px;max-width:100%}
+.control:focus{border-color:#4096ff;box-shadow:0 0 0 2px #1677ff13}
+input::placeholder{color:#a6afbd}
+.filters{display:flex;gap:10px;flex-wrap:wrap;padding:17px 20px}
+.filters input{width:200px}
+.switch{width:34px;min-width:34px;height:20px;border:0;border-radius:18px;background:#c5cbd4;padding:3px;justify-content:flex-start}
+.switch i{display:block;width:14px;height:14px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
+.switch.on{background:#1677ff;justify-content:flex-end}
+.notice{display:flex;gap:9px;align-items:flex-start;background:#eef6ff;color:#42658d;border:1px solid #d5e8ff;border-radius:6px;padding:11px 14px;font-size:13px;margin-bottom:17px}
+.notice svg{margin-top:2px;color:#1677ff}
+.empty{text-align:center;padding:45px 15px;color:#98a2b3}
+.empty svg{margin-bottom:10px}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.settings .card{padding:19px 21px}
+.settings h2{margin-bottom:11px;display:flex;align-items:center;gap:9px}
+.setting{padding:15px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.setting:last-child{border:0;padding-bottom:4px}
+.setting .muted{margin-top:3px;font-size:12px}
+.setting select{font-size:13px}
+.overlay{position:fixed;inset:0;background:#10182850;display:flex;align-items:center;justify-content:center;z-index:20;backdrop-filter:blur(1px);padding:15px;animation:appear .16s}
+.modal{width:490px;max-width:100%;max-height:95vh;display:flex;flex-direction:column;background:white;box-shadow:0 14px 46px #10182825;border-radius:12px;overflow:hidden}
+.modal.wide{width:680px}
+.modalhead{padding:17px 22px;border-bottom:1px solid var(--line)}
+.modalbody{padding:20px 23px;overflow:auto}
+.modalfoot{padding:15px 22px;display:flex;justify-content:flex-end;align-items:center;gap:10px;border-top:1px solid var(--line)}
+.field{margin-bottom:15px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;margin-bottom:6px;font-size:13px;color:#344054}
+.field .control{width:100%}
+.field textarea{height:70px;resize:vertical}
+.required:before{content:"* ";color:#ff4d4f}
+.segment{display:flex;gap:0}
+.segment button{border-radius:0;flex:1}
+.segment button:first-child{border-radius:6px 0 0 6px}
+.segment button:last-child{border-radius:0 6px 6px 0}
+.segment button+button{margin-left:-1px}
+.segment .chosen{border-color:#1677ff;color:#1677ff;background:#f0f7ff;position:relative}
+.toast{position:fixed;z-index:50;top:62px;left:50%;transform:translateX(-50%);background:#fff;box-shadow:0 5px 22px #10182825;border:1px solid #e9edf3;border-radius:8px;padding:11px 18px;display:flex;align-items:center;gap:9px;animation:appear .2s;max-width:95vw}
+@keyframes appear{from{opacity:0;transform:translateY(-4px)}to{opacity:1}}
+.remoteitem{display:flex;gap:10px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.remoteitem:hover{background:#f0f6ff}
+.remoteitem:last-child{border:none}
+.code{font:12px/2 Consolas,monospace;background:#f7f9fc;padding:12px;border-radius:6px;overflow:auto;white-space:pre-wrap}
+.minibar{width:90px;display:inline-block;margin-right:8px;vertical-align:middle;height:5px}
+@media(max-width:1050px){aside{width:164px}main{padding:22px 19px}.stat{padding:17px 14px}.tile{width:38px;height:38px}.stats,.live{gap:12px}td,th{padding:12px 14px}.settings{grid-template-columns:1fr}}
+@media(max-width:850px){aside{width:66px;padding:16px 8px}nav button{padding:0;justify-content:center}nav button span,.navcount,.service span:last-child,.version{display:none}.service{justify-content:center}.stat{padding:15px}.tile{display:none}.live{grid-template-columns:1fr}.speed .chart{height:100px}main{padding:18px}.heading{gap:12px}.stats{gap:10px}.statnum{font-size:26px}}
+@media(max-width:570px){.stats{grid-template-columns:1fr 1fr}.tile{display:grid}.heading h1{font-size:20px}.actions{gap:6px}.actions button{padding:0 9px;font-size:12px}.brand small{display:none}.window button{width:30px}.window .sep{margin:0 3px}main{padding:14px 10px}aside{width:50px;padding:12px 5px}.service{padding:8px}.panelhead{padding:15px}.transfer{padding:0 14px 15px}.path{font-size:11px}.taskname{font-size:14px}.heading{margin-bottom:14px}.stat{padding:12px}.statlabel{font-size:12px}.tile{width:32px;height:32px}.titlebar{padding-left:10px}.brand{font-size:15px;gap:6px}}
+</style>
+</head>
+<body>
+<header class="titlebar">
+<div class="brand">
+<svg width="30" height="30" viewBox="0 0 32 32">
+<defs><linearGradient id="logo" x2=".7" y2="1"><stop stop-color="#499cff"/><stop offset="1" stop-color="#1266ee"/></linearGradient></defs>
+<rect width="32" height="32" rx="8" fill="url(#logo)"/>
+<path d="M10 23a5.5 5.5 0 0 1-1-10.9 7.5 7.5 0 0 1 14.3 1.3A4.9 4.9 0 0 1 22 23H10Z" fill="white"/>
+<path d="M16 24V13m-4 4 4-4 4 4" fill="none" stroke="#217aff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>云栈备份<small>CloudVault</small>
+</div>
+<div class="window" id="window"></div>
+</header>
+<div class="shell">
+<aside>
+<nav id="nav"></nav>
+<div class="asidebottom">
+<nav id="settingsNav"></nav>
+<div class="line"></div>
+<div class="service"><span class="dot"></span><span>备份服务正常</span></div>
+<div class="version">v1.0.0 · 演示版</div>
+</div>
+</aside>
+<main id="main"><div class="content" id="content"></div></main>
+</div>
+<div id="dialogs"></div>
+<div id="toasts"></div>
+<script>
+const $=id=>document.getElementById(id)
+const paths={
+home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+cloud:'M7 19h11a4 4 0 0 0 .5-8A7 7 0 0 0 5 9a5 5 0 0 0 2 10Z',
+backup:'M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v3M3 7h15M3 7v12a2 2 0 0 0 2 2h7M17 21v-8m-4 4 4-4 4 4',
+history:'M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5M12 7v5l3 2',
+settings:'M10 3h4l.6 2.5 2 .9L19 5l2 3.5-1.8 1.8v3.4l1.8 1.8-2 3.5-2.4-1.4-2 .9L14 21h-4l-.6-2.5-2-.9L5 19l-2-3.5 1.8-1.8v-3.4L3 8.5 5 5l2.4 1.4 2-.9Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+plus:'M12 5v14M5 12h14',
+link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
+retry:'M3 11a9 9 0 1 1 3 8M3 4v7h7',
+upload:'M12 17V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+error:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v6m0 3v.2',
+pause:'M8 5v14M16 5v14',
+play:'M6 4l14 8-14 8Z',
+right:'M9 5l7 7-7 7',
+arrow:'M4 12h16m-5-5 5 5-5 5',
+file:'M6 3h8l5 5v13H5V3h1M14 3v6h5M9 13h6m-6 4h4',
+check:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 12l3 3 5-6',
+close:'M5 5l14 14M19 5 5 19',
+minus:'M4 12h16',
+max:'M5 5h14v14H5z',
+bell:'M5 17h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v5L5 17ZM10 20a2.5 2.5 0 0 0 4 0',
+info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v6m0-10v.2',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',
+folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18',
+more:'M5 12h.1M12 12h.1M19 12h.1',
+speed:'M3 18a10 10 0 1 1 18 0M12 16l5-7M6 13h1m5-7v1m6 6h1',
+download:'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',
+edit:'M14 5l5 5M4 20l5-1L21 7l-4-4L5 15Z',
+trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+monitor:'M3 4h18v13H3zM12 17v4m-5 0h10'
+}
+function ic(n,s=17,c='currentColor'){return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${n==='more'?3.5:1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]||paths.file}"/></svg>`}
+function folder(c='#4797ff',s=24){return `<svg width="${s}" height="${s}" viewBox="0 0 28 26"><path d="M2 6a3 3 0 0 1 3-3h6l3 3h9a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" fill="${c}" opacity=".62"/><path d="M2 10a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" fill="${c}"/><path d="M5 10h18" stroke="white" opacity=".3" stroke-linecap="round"/></svg>`}
+function esc(v){return String(v??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]))}
+function btn(t,fn,cl='',icon=''){return `<button class="${cl}" onclick="${fn}">${icon?ic(icon,16):''}${t}</button>`}
+function iconBtn(n,fn,label){return `<button class="icon" title="${label}" aria-label="${label}" onclick="${fn}">${ic(n)}</button>`}
+function badge(s){let c=({'上传中':'blue','扫描中':'blue','部分失败':'red','连接失败':'red','已暂停':'orange','等待中':'gray','已取消':'gray','未测试':'gray','已禁用':'gray'})[s]||'';return `<span class="badge ${c}"><i class="dot"></i>${s}</span>`}
+let page=0,serial=20
+const navs=[['home','概览'],['cloud','WebDAV 连接'],['backup','备份管理'],['history','任务记录'],['settings','设置']]
+let connections=[
+{id:1,name:'家庭 NAS',url:'https://nas.example.com/dav/',user:'admin',state:'已连接'},
+{id:2,name:'坚果云',url:'https://dav.jianguoyun.com/dav/',user:'work@example.com',state:'已连接'},
+{id:3,name:'办公服务器',url:'https://office.example.com/webdav/',user:'backup',state:'已连接'}
+]
+let backups=[
+{id:1,name:'工作文档',local:'D:\\Work\\Documents',cid:1,remote:'/Backup/工作文档',mode:'实时',on:true,color:'#448eff'},
+{id:2,name:'项目源码',local:'D:\\Projects',cid:1,remote:'/Backup/Projects',mode:'实时',on:true,color:'#8272e9'},
+{id:3,name:'个人照片',local:'E:\\Photos',cid:1,remote:'/Photos/2026',mode:'定时',on:true,color:'#f2aa3d'},
+{id:4,name:'设计素材',local:'D:\\Design',cid:2,remote:'/素材库',mode:'手动',on:true,color:'#18b3a3'},
+{id:5,name:'财务报表',local:'D:\\Finance',cid:3,remote:'/财务归档',mode:'定时',on:true,color:'#4b9eff'},
+{id:6,name:'学习资料',local:'E:\\Study',cid:2,remote:'/学习资料',mode:'手动',on:false,color:'#8b96aa'}
+]
+const getB=id=>backups.find(b=>b.id===id)
+const getC=id=>connections.find(c=>c.id===id)
+function makeTask(id,bid,state,time,total,size,duration,fail=0,progress=100){
+const b=getB(bid)
+return {id,bid,name:b.name,color:b.color,local:b.local,remote:b.remote,conn:getC(b.cid).name,state,time,total,size,duration,fail,progress,file:bid===1?'2026 年度项目总结.pptx':bid===3?'IMG_20261214_1032.jpg':'项目归档.zip'}
+}
+let tasks=[
+makeTask(1,1,'上传中','今天 10:32:18',1280,'2.48 GB','02:16',0,68),
+makeTask(2,2,'已完成','今天 10:28:06',342,'186.5 MB','00:42'),
+makeTask(3,3,'部分失败','今天 10:15:32',156,'1.24 GB','03:26',3),
+makeTask(4,4,'已完成','今天 09:48:12',28,'328.6 MB','01:08'),
+makeTask(5,5,'已完成','今天 09:00:00',12,'8.3 MB','00:05'),
+makeTask(6,1,'已完成','昨天 18:30:22',89,'124.2 MB','00:32'),
+makeTask(7,6,'已完成','昨天 15:20:11',48,'96.8 MB','00:18')
+]
+let prefs={start:true,tray:true,success:false,failure:true,concurrent:'3',limit:'不限速',history:'30 天'}
+let filters={name:'',state:'全部状态',time:'全部时间'}
+let logs=['10:34:34  INFO   工作文档正在上传','10:28:48  INFO   项目源码备份完成','10:18:58  WARN   个人照片有 3 个文件上传失败','09:00:00  INFO   备份服务已启动']
+const running=t=>['上传中','扫描中'].includes(t.state)
+const failures=()=>tasks.reduce((n,t)=>n+t.fail,0)
+const count=c=>backups.filter(b=>b.cid===c.id).length
+function toast(msg,error=false){$('toasts').innerHTML=`<div class="toast">${ic(error?'error':'check',19,error?'#ef4444':'#19ad74')}${esc(msg)}</div>`;clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toasts').innerHTML='',2400)}
+function go(i){page=i;filters={name:'',state:'全部状态',time:'全部时间'};render();$('main').scrollTop=0}
+function render(){
+let nav=(a,i)=>`<button class="${page===i?'active':''}" title="${a[1]}" onclick="go(${i})">${ic(a[0],18)}<span>${a[1]}</span>${i===3&&failures()?`<span class="navcount" style="color:#e24a4a;background:#fff0ef">${failures()}</span>`:''}</button>`
+$('nav').innerHTML=navs.slice(0,4).map(nav).join('')
+$('settingsNav').innerHTML=nav(navs[4],4)
+$('content').innerHTML=[overview,connectionPage,backupPage,historyPage,settingsPage][page]()
+}
+function heading(title,actions='',sub=''){return `<div class="heading between"><div><h1>${title}</h1>${sub?`<p class="muted">${sub}</p>`:''}</div><div class="actions">${actions}</div></div>`}
+function table(head,rows,empty='暂无数据'){return `<div class="tablebox"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${rows.length?'':`<div class="empty">${ic('folder',32)}<br>${empty}</div>`}</div>`}
+function taskName(t){return `<div class="flex">${folder(t.color,23)}${esc(t.name)}</div>`}
+function overview(){
+let stats=[
+['WebDAV 连接',connections.length,'cloud','#1677ff','#eaf3ff',1],
+['备份任务',backups.length,'backup','#7957e8','#f1edff',2],
+['运行中任务',tasks.filter(running).length,'upload','#12ad85','#e6f9f3',3],
+['失败文件',failures(),'error','#f05252','#fff0ef',3]]
+let t=tasks.find(running)||tasks.find(t=>t.state==='已暂停')
+let recent=tasks.filter(t=>['已完成','部分失败','已取消'].includes(t.state)).slice(0,5)
+return heading('概览',btn('重试失败项','retryAll()','','retry')+btn('新建连接','connectionForm()','','link')+btn('新建备份','backupForm()','primary','plus'))+
+`<div class="stats">${stats.map((a,i)=>`<div class="card stat" onclick="statGo(${i},${a[5]})"><div><div class="statlabel">${a[0]}</div><div class="statnum" style="color:${i===3&&a[1]?'#e94e4e':'#182230'}">${a[1]}</div></div><div class="tile" style="color:${a[3]};background:${a[4]}">${ic(a[2],24)}</div></div>`).join('')}</div>
+<div class="live">
+<section class="card"><div class="panelhead between"><h2>当前传输</h2>${t?`<div class="flex">${badge(t.state)}${iconBtn(t.state==='已暂停'?'play':'pause',`toggleTask(${t.id})`,t.state==='已暂停'?'恢复':'暂停')}</div>`:''}</div>
+${t?`<div class="transfer"><div class="flex"><div class="folder">${folder(t.color,26)}</div><div style="min-width:0;flex:1"><div class="taskname">${esc(t.name)}</div><div class="path"><span>${esc(t.local)}</span>${ic('arrow',14)}<span>${esc(t.conn)}</span></div></div>${iconBtn('right',`details(${t.id})`,'任务详情')}</div>
+<div class="file between"><div class="flex" style="gap:6px;min-width:0">${ic('file',15)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.file)}</span></div><span class="percent">${t.progress}%</span></div>
+<div class="track"><i style="width:${t.progress}%;background:${t.state==='已暂停'?'#faad14':'#1677ff'}"></i></div>
+<div class="transferfoot between"><span>${Math.round(t.total*t.progress/100).toLocaleString()} / ${t.total.toLocaleString()} 个文件</span><span>${t.state==='已暂停'?'传输已暂停':t.state==='扫描中'?'正在扫描文件':'预计剩余 1 分 24 秒'}</span></div></div>`:`<div class="empty">${ic('check',32,'#19ad74')}<br>暂无正在传输的文件</div>`}</section>
+<section class="card"><div class="panelhead between"><h2>上传速度</h2><span class="muted">最近 60 秒</span></div><div class="speed"><div class="between"><div class="speednum">${tasks.some(t=>t.state==='上传中')?'8.62':'0.00'} <small>MB/s</small></div><div class="muted small">峰值 ${tasks.some(t=>t.state==='上传中')?'11.36':'0.00'} MB/s</div></div>${chart(tasks.some(t=>t.state==='上传中'))}</div></section>
+</div>
+<section class="card tablecard"><div class="panelhead between"><h2>最近备份</h2>${btn('全部记录 '+ic('right',13),'go(3)','link')}</div>
+${table(['备份名称','目标连接','文件数','传输大小','状态','开始时间','操作'],recent.map(t=>`<tr><td>${taskName(t)}</td><td>${esc(t.conn)}</td><td>${t.total}</td><td>${t.size}</td><td>${badge(t.state)}</td><td>${t.time}</td><td>${t.fail?btn('重试',`retry(${t.id})`,'link'):''}${btn('详情',`details(${t.id})`,'link')}</td></tr>`))}
+</section>`
+}
+function chart(active){
+let vals=[2.2,3.8,3.1,4.1,3.8,5.4,5.1,6.4,5.7,7.8,6.2,6.6,5.4,5.1,5.8,7.9,7.2,8.1,9.3,8.5,10.7,9.8,11.36,9.5,8.6,9.3,7.1,7.8,6.4,5.9,7.1,6.9,8.2,7.7,9.6,9.2,8.62]
+let pts=vals.map((v,i)=>[27+i*360/(vals.length-1),88-(active?v:0)*6.7])
+let d=`M${pts[0]}`;for(let i=1;i<pts.length;i++){let [x,y]=pts[i],[a,b]=pts[i-1];d+=` C${a+4},${b} ${x-4},${y} ${x},${y}`}
+return `<svg class="chart" viewBox="0 0 395 112" preserveAspectRatio="none"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1677ff" stop-opacity=".23"/><stop offset="1" stop-color="#1677ff" stop-opacity=".015"/></linearGradient></defs>
+${[12,8,4,0].map(v=>`<path d="M27 ${88-v*6.7}H387" stroke="#e8edf5" stroke-dasharray="4 4"/><text x="0" y="${92-v*6.7}" fill="#9aa6b6" font-size="10">${v}</text>`).join('')}
+<path d="${d} L387 88H27Z" fill="url(#area)"/><path d="${d}" fill="none" stroke="#2786ff" stroke-width="2.1" stroke-linecap="round"/><circle cx="387" cy="${pts.at(-1)[1]}" r="3.3" fill="#1677ff" stroke="white" stroke-width="1.5"/>
+${['60 秒前','45 秒','30 秒','15 秒','现在'].map((v,i)=>`<text x="${27+i*90}" y="107" fill="#9aa6b6" text-anchor="${i===0?'start':i===4?'end':'middle'}" font-size="10">${v}</text>`).join('')}</svg>`
+}
+function statGo(i,p){go(p);if(i>=2){filters.state=i===2?'运行中':'部分失败';render()}}
+function connectionPage(){return heading('WebDAV 连接',btn('新建连接','connectionForm()','primary','plus'),'管理远程存储服务和访问凭据')+
+`<section class="card tablecard">${table(['连接名称','服务器地址','连接状态','关联任务','操作'],connections.map(c=>`<tr><td><div class="flex"><span class="tableicon blue">${ic('cloud',18)}</span>${esc(c.name)}</div></td><td>${esc(c.url)}</td><td>${badge(c.state)}</td><td>${count(c)} 个</td><td>${btn('测试',`testConnection(${c.id})`,'link')}${btn('浏览',`browse(${c.id})`,'link')}${btn('编辑',`connectionForm(${c.id})`,'link')}${btn('删除',`deleteConnection(${c.id})`,'link danger')}</td></tr>`),'尚未添加 WebDAV 连接')}<div class="tablefoot">共 ${connections.length} 个连接</div></section>`}
+function sw(on,fn){return `<button role="switch" aria-checked="${on}" class="switch ${on?'on':''}" onclick="${fn}"><i></i></button>`}
+function backupPage(){return heading('备份管理',btn('新建备份','backupForm()','primary','plus'),'配置本地文件夹与远程目录的单向备份')+
+`<div class="notice">${ic('info')}<span>新增文件自动上传，修改文件覆盖更新。本地删除文件时，远程副本仍会保留。</span></div>
+<section class="card tablecard">${table(['备份名称 / 本地目录','目标连接 / 远程目录','执行方式','启用','操作'],backups.map(b=>`<tr><td>${taskName(b)}<div class="muted small" style="margin:4px 0 0 32px">${esc(b.local)}</div></td><td>${esc(getC(b.cid)?.name)}<div class="muted small">${esc(b.remote)}</div></td><td><span class="badge ${b.mode==='实时'?'blue':b.mode==='定时'?'purple':'gray'}">${b.mode}</span>${b.mode==='定时'?` <span class="small muted">${esc(b.time||'09:00')}</span>`:''}</td><td>${sw(b.on,`toggleBackup(${b.id})`)}</td><td>${btn('立即备份',`runBackup(${b.id})`,'link')}${btn('编辑',`backupForm(${b.id})`,'link')}${btn('删除',`deleteBackup(${b.id})`,'link danger')}</td></tr>`),'点击“新建备份”添加第一个文件夹')}<div class="tablefoot">共 ${backups.length} 个备份任务，已启用 ${backups.filter(b=>b.on).length} 个</div></section>`}
+function options(arr,v){return arr.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('')}
+function historyPage(){return heading('任务记录',btn('重试失败项','retryAll()','','retry'),'查看备份执行进度与历史结果')+
+`<section class="card tablecard"><div class="filters"><input class="control" placeholder="搜索备份名称" value="${esc(filters.name)}" oninput="filters.name=this.value;updateHistory()"><select class="control" onchange="filters.state=this.value;updateHistory()">${options(['全部状态','运行中','等待中','扫描中','上传中','已暂停','已完成','部分失败','已取消'],filters.state)}</select><select class="control" onchange="filters.time=this.value;updateHistory()">${options(['全部时间','今天','昨天','最近 7 天'],filters.time)}</select>${btn('重置','go(3)')}</div><div id="records">${historyRows()}</div></section>`}
+function updateHistory(){$('records').innerHTML=historyRows()}
+function historyRows(){
+let rows=tasks.filter(t=>t.name.toLowerCase().includes(filters.name.toLowerCase())&&(filters.state==='全部状态'||filters.state===t.state||filters.state==='运行中'&&running(t))&&(!['今天','昨天'].includes(filters.time)||t.time.startsWith(filters.time)))
+return table(['备份名称','状态','进度','上传速度','开始时间','耗时','操作'],rows.map(t=>`<tr><td>${taskName(t)}${running(t)?`<div class="muted small" style="margin-left:32px">${esc(t.file)}</div>`:''}</td><td>${badge(t.state)}</td><td>${t.state==='已取消'?'—':`<div class="track minibar"><i style="width:${t.progress}%;background:${t.fail?'#ff7875':t.state==='已完成'?'#20b780':'#1677ff'}"></i></div>${t.progress}%`}</td><td>${t.state==='上传中'?'8.62 MB/s':'—'}</td><td>${t.time}</td><td>${t.duration}</td><td>${running(t)||t.state==='已暂停'?btn(t.state==='已暂停'?'恢复':'暂停',`toggleTask(${t.id})`,'link')+btn('取消',`cancelTask(${t.id})`,'link danger'):''}${t.fail?btn('重试',`retry(${t.id})`,'link'):''}${btn('详情',`details(${t.id})`,'link')}</td></tr>`),'没有符合条件的任务')+`<div class="tablefoot">共 ${rows.length} 条记录</div>`
+}
+function setting(title,desc,control){return `<div class="setting"><div>${title}<div class="muted">${desc}</div></div>${control}</div>`}
+function prefSwitch(k){return sw(prefs[k],`prefs.${k}=!prefs.${k};render();toast('设置已更新')`)}
+function prefSelect(k,arr){return `<select class="control" onchange="prefs.${k}=this.value;toast('设置已更新')">${options(arr,prefs[k])}</select>`}
+function settingsPage(){return heading('设置','','管理应用行为、传输性能与数据')+`<div class="settings">
+<section class="card"><h2>${ic('monitor',19,'#1677ff')}常规设置</h2>${setting('开机自动启动','登录 Windows 后启动应用',prefSwitch('start'))}${setting('关闭后驻留托盘','保持后台备份服务运行',prefSwitch('tray'))}</section>
+<section class="card"><h2>${ic('speed',19,'#1677ff')}传输设置</h2>${setting('并发上传数量','同时上传的文件数量',prefSelect('concurrent',['1','2','3','4','5','6','8','10']))}${setting('上传限速','限制总上传带宽',prefSelect('limit',['不限速','512 KB/s','1 MB/s','2 MB/s','5 MB/s','10 MB/s','20 MB/s']))}</section>
+<section class="card"><h2>${ic('bell',19,'#1677ff')}通知设置</h2>${setting('备份完成通知','任务成功后发送桌面通知',prefSwitch('success'))}${setting('备份失败通知','出现失败文件时提醒',prefSwitch('failure'))}</section>
+<section class="card"><h2>${ic('history',19,'#1677ff')}日志与历史</h2>${setting('历史记录保留时间','到期自动清理执行记录',prefSelect('history',['7 天','30 天','90 天','180 天','永久保留']))}${setting('运行日志','查看应用运行信息',`<div class="flex">${btn('查看','showLogs()','link')}${btn('导出','exportLogs()','link')}</div>`)}</section>
+<section class="card" style="grid-column:1/-1"><h2>${ic('file',19,'#1677ff')}配置管理</h2>${setting('导入与导出','配置文件包含连接地址、备份规则和偏好设置，不包含密码。',`<div class="actions">${btn('导入配置',"$('importFile').click()",'','upload')}${btn('导出配置','exportConfig()','','download')}</div><input hidden id="importFile" type="file" accept=".json" onchange="importConfig(this)">`)}</section></div>`}
+function modal(title,body,foot='',wide=false){
+$('dialogs').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal ${wide?'wide':''}" role="dialog" aria-modal="true"><div class="modalhead between"><h2>${title}</h2>${iconBtn('close','closeModal()','关闭')}</div><div class="modalbody">${body}</div>${foot?`<div class="modalfoot">${foot}</div>`:''}</div></div>`}
+function closeModal(){$('dialogs').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()})
+function confirmBox(title,msg,action,label='确定'){modal(title,`<div class="flex" style="align-items:flex-start">${ic('error',22,'#faad14')}<div>${msg}</div></div>`,btn('取消','closeModal()')+btn(label,action,'primary'))}
+function field(label,content,req=false){return `<div class="field"><label class="${req?'required':''}">${label}</label>${content}</div>`}
+function input(id,value='',placeholder='',type='text'){return `<input class="control" id="${id}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">`}
+let editId
+function connectionForm(id=0){
+editId=id;let c=getC(id)||{}
+modal(id?'编辑连接':'新建 WebDAV 连接',
+field('连接名称',input('cname',c.name,'例如：家庭 NAS'),true)+field('服务器地址',input('curl',c.url,'https://nas.example.com/dav/'),true)+field('用户名',input('cuser',c.user,'输入用户名'),true)+field('密码',input('cpass','',id?'留空保持不变':'请输入演示密码','password'),true)+`<div class="muted small">交互演示，请勿填写真实密码。</div><div id="testresult" style="margin-top:12px"></div>`,
+btn('测试连接','testForm()','','link')+'<div style="flex:1"></div>'+btn('取消','closeModal()')+btn('保存连接','saveConnection()','primary'))
+}
+function validConnection(){
+let name=$('cname').value.trim(),url=$('curl').value.trim(),user=$('cuser').value.trim()
+if(!name||!user||(!editId&&!$('cpass').value))return '请填写连接名称、用户名和密码'
+try{let u=new URL(url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error()}catch{return '服务器地址格式错误，请使用 http:// 或 https:// 地址'}
+return ''
+}
+function testForm(){let e=validConnection()||($('cpass').value==='error'?'401 Unauthorized，用户名或密码错误':'');$('testresult').innerHTML=`<div class="badge ${e?'red':''}">${ic(e?'error':'check',15)}${e||'模拟连接成功，响应时间 38 ms'}</div>`}
+function saveConnection(){
+let err=validConnection();if(err)return toast(err,true)
+let c={name:$('cname').value.trim(),url:$('curl').value.trim(),user:$('cuser').value.trim(),state:'未测试'}
+if(editId)Object.assign(getC(editId),c);else connections.push({...c,id:++serial})
+closeModal();go(1);toast('连接配置已保存')
+}
+function testConnection(id){let c=getC(id);c.state='已连接';render();toast('模拟连接成功，响应时间 38 ms')}
+function deleteConnection(id){
+let c=getC(id);if(count(c))return modal('无法删除连接',`“${esc(c.name)}” 仍关联 ${count(c)} 个备份任务。请先修改这些任务的目标连接或删除对应配置。<div style="margin-top:12px">${backups.filter(b=>b.cid===id).map(b=>`<div class="remoteitem">${folder(b.color,20)}${esc(b.name)}</div>`).join('')}</div>`,btn('关闭','closeModal()')+btn('前往备份管理','closeModal();go(2)','primary'))
+confirmBox('删除连接','删除此连接配置后，远程文件仍会保留。',`connections=connections.filter(c=>c.id!==${id});closeModal();render();toast('连接已删除')`,'删除')}
+let dirs={},remotePath='/',remoteId,selecting=false,savedDialog
+function browse(id,pick=false){
+remoteId=id;remotePath='/';selecting=pick
+if(pick){savedDialog=$('dialogs').firstElementChild;savedDialog.remove()}
+if(!dirs[id])dirs[id]={'/':['Backup','Documents','Photos','共享资料'],'/Backup/':['工作文档','Projects','历史归档'],'/Photos/':['2026','2025']}
+showBrowser()
+}
+function showBrowser(){
+let list=dirs[remoteId][remotePath]||[]
+modal(`远程目录 · ${esc(getC(remoteId).name)}`,`<div class="between" style="margin-bottom:13px">${btn('上一级','upDir()')} ${btn('新建文件夹','newDir()','','plus')}</div><div class="control" style="height:auto;background:#f8fafc;overflow-wrap:anywhere">${esc(remotePath)}</div><div id="newfolder"></div><div style="min-height:180px;margin-top:12px">${list.map((d,i)=>`<div class="remoteitem" onclick="enterDir(${i})">${folder('#efb344',22)}${esc(d)}<span style="margin-left:auto">${ic('right',14)}</span></div>`).join('')||'<div class="empty">此目录为空</div>'}</div>`,btn(selecting?'返回':'关闭','finishBrowse(false)')+(selecting?btn('选择当前目录','finishBrowse(true)','primary'):''))
+if(selecting){$('dialogs').querySelector('.modalhead button').onclick=()=>finishBrowse(false);$('dialogs').firstElementChild.onclick=e=>{if(e.target===e.currentTarget)finishBrowse(false)}}
+}
+function enterDir(i){remotePath+=dirs[remoteId][remotePath][i]+'/';showBrowser()}
+function upDir(){remotePath=remotePath.replace(/[^/]+\/$/,'')||'/';showBrowser()}
+function newDir(){$('newfolder').innerHTML=`<div class="flex" style="margin-top:13px">${input('dirname','','文件夹名称')}${btn('创建','createDir()','primary')}</div>`;$('dirname').focus()}
+function createDir(){let n=$('dirname').value.trim();let arr=dirs[remoteId][remotePath]??=[];if(!n||/[\\/]/.test(n)||arr.includes(n)||['.','..'].includes(n))return toast('文件夹名称无效或已存在',true);arr.push(n);showBrowser();toast('文件夹已创建')}
+function finishBrowse(ok){closeModal();if(selecting){$('dialogs').append(savedDialog);if(ok)$('bremote').value=remotePath;selecting=false}}
+let mode='实时'
+function backupForm(id=0){
+if(!connections.length)return confirmBox('请先添加连接','创建备份前，需要一个可用的 WebDAV 连接。','connectionForm()','新建连接')
+editId=id;let b=getB(id)||{};mode=b.mode||'实时'
+modal(id?'编辑备份':'新建备份',
+field('备份名称',input('bname',b.name,'例如：工作文档'),true)+
+field('本地文件夹',`<div class="flex">${input('blocal',b.local,'D:\\Work\\Documents')}${btn('选择',"$('localpicker').click()",'','folder')}<input hidden type="file" id="localpicker" webkitdirectory onchange="if(this.files.length)$('blocal').value=this.files[0].webkitRelativePath.split('/')[0]"></div>`,true)+
+field('WebDAV 连接',`<select class="control" id="bcid" onchange="$('bremote').value='/'">${connections.map(c=>`<option value="${c.id}" ${c.id===b.cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`,true)+
+field('远程目录',`<div class="flex">${input('bremote',b.remote||'/','/Backup/')}${btn('浏览',"browse(+$('bcid').value,true)",'','folder')}</div>`,true)+
+field('执行方式',`<div class="segment" id="modes">${modeButtons()}</div><div id="timebox" style="margin-top:9px;display:${mode==='定时'?'flex':'none'};align-items:center;gap:10px">每天 ${input('btime',b.time||'09:00','','time')}</div>`)+
+field('排除规则',`<textarea class="control" id="exclude" placeholder="每行一条，例如 *.tmp、node_modules/">${esc(b.exclude??'*.tmp\nnode_modules/\n.git/')}</textarea>`)+
+`<div class="notice" style="margin:0">${ic('info')}单向备份。新增时上传，修改时覆盖，本地删除后保留远程文件。</div>`,
+btn('取消','closeModal()')+btn(id?'保存修改':'创建备份','saveBackup()','primary'))
+}
+function modeButtons(){return ['实时','定时','手动'].map(m=>btn(m,`changeMode('${m}')`,m===mode?'chosen':'')).join('')}
+function changeMode(m){mode=m;$('modes').innerHTML=modeButtons();$('timebox').style.display=m==='定时'?'flex':'none'}
+function saveBackup(){
+let b={name:$('bname').value.trim(),local:$('blocal').value.trim(),cid:+$('bcid').value,remote:$('bremote').value.trim(),mode,time:$('btime').value,exclude:$('exclude').value}
+if(!b.name||!b.local||!b.remote.startsWith('/')||(mode==='定时'&&!b.time))return toast('请填写完整信息，远程目录应以 / 开头',true)
+if(editId)Object.assign(getB(editId),b);else backups.push({...b,id:++serial,on:true,color:'#448eff'})
+closeModal();go(2);toast('备份配置已保存')
+}
+function toggleBackup(id){let b=getB(id);b.on=!b.on;tasks.filter(t=>t.bid===id&&running(t)).forEach(t=>t.state='已暂停');render();toast(b.on?'已启用备份计划':'已停用备份计划')}
+function deleteBackup(id){
+if(tasks.some(t=>t.bid===id&&(running(t)||t.state==='已暂停')))return toast('请先取消正在执行或已暂停的任务',true)
+confirmBox('删除备份配置',`确定删除“${esc(getB(id).name)}”的配置？本地文件和远程副本均不会删除。`,`backups=backups.filter(b=>b.id!==${id});closeModal();render();toast('备份配置已删除')`,'删除')}
+function runBackup(id){
+let previous=tasks.find(t=>t.bid===id&&(running(t)||t.state==='已暂停'))
+if(previous)return details(previous.id)
+let t=makeTask(++serial,id,'扫描中','今天 '+new Date().toTimeString().slice(0,8),120,'246 MB','00:00',0,0)
+tasks.unshift(t);go(3);toast('已启动模拟备份')
+setTimeout(()=>{if(t.state==='扫描中'){t.state='上传中';t.progress=12;render()}},1200)
+let timer=setInterval(()=>{if(t.state==='已暂停')return;if(t.state!=='上传中'){clearInterval(timer);return}t.progress=Math.min(100,t.progress+8);t.duration='00:'+String(Math.floor(t.progress/4)).padStart(2,'0');if(t.progress===100){t.state='已完成';clearInterval(timer);toast('模拟备份完成')}render()},1800)
+}
+function toggleTask(id){let t=tasks.find(t=>t.id===id);t.state=t.state==='已暂停'?'上传中':'已暂停';closeModal();render();toast(t.state==='已暂停'?'传输已暂停':'已恢复传输')}
+function cancelTask(id){confirmBox('取消本次备份','已经上传的文件会保留，备份配置不会被删除。',`tasks.find(t=>t.id===${id}).state='已取消';closeModal();render();toast('本次任务已取消')`,'取消任务')}
+function retry(id){let t=tasks.find(t=>t.id===id);let n=t.fail;t.fail=0;t.state='已完成';closeModal();render();toast(`模拟重试成功，已上传 ${n} 个文件`)}
+function retryAll(){let n=failures();if(!n)return toast('当前没有失败文件');confirmBox('重试失败文件',`将重新上传 ${n} 个失败文件，已成功的文件不会重复上传。`,"tasks.filter(t=>t.fail).forEach(t=>{t.fail=0;t.state='已完成'});closeModal();render();toast('模拟重试完成')",'立即重试')}
+function details(id){
+let t=tasks.find(t=>t.id===id),done=Math.round(t.total*t.progress/100),skip=done>20?2:0
+let files=t.fail?[['IMG_1032.JPG','失败','连接超时'],['IMG_1033.JPG','失败','连接超时'],['IMG_1088.MOV','失败','远程空间不足'],['IMG_1031.JPG','成功','—'],['IMG_1029.JPG','跳过','文件无变化']]:[[t.file,t.state==='已完成'?'成功':t.state,'—'],['项目清单.xlsx','成功','—'],['归档资料.zip','成功','—'],['说明.txt','跳过','文件无变化']]
+modal('任务详情',`<div class="between"><h2>${taskName(t)}</h2>${badge(t.state)}</div><div class="path" style="margin:12px 0">${esc(t.local)} ${ic('arrow',15)} ${esc(t.conn)} · ${esc(t.remote)}</div><div class="between muted"><span>开始时间　${t.time}</span><span>耗时　${t.duration}</span><span>${t.progress}%</span></div><div class="track" style="margin:10px 0 18px"><i style="width:${t.progress}%"></i></div>
+<div class="between" style="background:#f7f9fc;padding:14px 20px;border-radius:7px;margin-bottom:20px"><span>全部　<b>${t.total}</b></span><span style="color:#17a36d">成功　<b>${Math.max(0,done-t.fail-skip)}</b></span><span style="color:#ef4444">失败　<b>${t.fail}</b></span><span class="muted">跳过　<b>${skip}</b></span></div>
+<h3 style="margin-bottom:10px">文件明细 <span class="muted small">（部分示例）</span></h3>${table(['文件名','结果','说明'],files.map(f=>`<tr><td>${ic('file',15)}　${esc(f[0])}</td><td><span class="badge ${f[1]==='失败'?'red':f[1]==='跳过'?'gray':f[1]==='上传中'?'blue':''}">${f[1]}</span></td><td>${f[2]}</td></tr>`))}`,btn('关闭','closeModal()')+(t.fail?btn('重试失败文件',`retry(${id})`,'primary','retry'):'')+(running(t)||t.state==='已暂停'?btn(t.state==='已暂停'?'恢复':'暂停',`toggleTask(${id})`,'primary'):''),true)
+}
+function showLogs(){modal('运行日志',`<div class="code">${esc(logs.join('\n'))}</div>`,btn('关闭','closeModal()')+btn('导出日志','exportLogs()','primary','download'),true)}
+function download(name,txt){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportLogs(){download('CloudVault.log',logs.join('\n'))}
+function exportConfig(){download('CloudVault.json',JSON.stringify({connections,backups,prefs},null,2))}
+async function importConfig(el){
+try{let obj=JSON.parse(await el.files[0].text())
+if(!Array.isArray(obj.connections)||!Array.isArray(obj.backups)||!obj.prefs)throw Error()
+let cs=obj.connections.map(c=>{if(!Number.isSafeInteger(c.id)||typeof c.name!=='string'||typeof c.url!=='string'||!/^https?:\/\//.test(c.url))throw Error();return {id:c.id,name:c.name,url:c.url,user:String(c.user||''),state:'未测试'}})
+let bs=obj.backups.map(b=>{if(!Number.isSafeInteger(b.id)||!cs.some(c=>c.id===b.cid)||!['实时','定时','手动'].includes(b.mode)||typeof b.name!=='string'||typeof b.local!=='string'||typeof b.remote!=='string')throw Error();return {id:b.id,name:b.name,local:b.local,cid:b.cid,remote:b.remote,mode:b.mode,time:String(b.time||'09:00'),exclude:String(b.exclude||''),on:!!b.on,color:'#448eff'}})
+window.applyImport=()=>{connections=cs;backups=bs;tasks=[];dirs={};serial=Math.max(20,...cs.map(c=>c.id),...bs.map(b=>b.id));for(let k in prefs)if(typeof prefs[k]===typeof obj.prefs[k])prefs[k]=obj.prefs[k];closeModal();render();toast('配置已导入，请重新设置连接密码')}
+confirmBox('导入配置',`将替换当前演示配置及任务记录，导入 ${cs.length} 个连接、${bs.length} 个备份任务。`,'applyImport()','导入')
+}catch{toast('无法读取配置，请选择有效的配置文件',true)}el.value=''
+}
+function notifications(){modal('通知中心',failures()?`<div class="remoteitem" onclick="closeModal();statGo(3,3)">${ic('error',20,'#ef4444')}有 ${failures()} 个文件备份失败${ic('right',15)}</div>`:'<div class="empty">暂无待处理通知</div>',btn('关闭','closeModal()'))}
+$('window').innerHTML=`<button title="通知" onclick="notifications()" style="position:relative">${ic('bell',18)}<i style="position:absolute;background:#ff5555;border:1px solid white;width:8px;height:8px;border-radius:50%;top:12px;right:11px"></i></button><div class="sep"></div><button title="最小化" onclick="toast('桌面端将最小化到任务栏')">${ic('minus',16)}</button><button title="最大化" onclick="if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>toast('当前预览不支持全屏'))">${ic('max',15)}</button><button title="关闭" onclick="toast(prefs.tray?'桌面端将驻留系统托盘':'桌面端将退出应用')">${ic('close',16)}</button>`
+render()
+</script>
+</body>
+</html>
